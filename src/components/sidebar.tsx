@@ -40,7 +40,7 @@ type SidebarProps = {
   listings: Listing[];
   visible: Listing[];
   hidden: Status[];
-  storage: "postgres" | "local" | null;
+  storage: "d1" | "local" | null;
   loadState: "loading" | "ready" | "error" | "unconfigured";
   loadError: string;
   onRetry: () => void;
@@ -345,9 +345,9 @@ function HouseList({
         })}
       </div>
       {storage === "local" ? (
-        <p className="storage-note">Saved on this computer. Deploy with Neon so the whole family shares one list.</p>
+        <p className="storage-note">Saved on this computer. Add the Cloudflare token on Vercel so the family shares one list.</p>
       ) : null}
-      {storage === "postgres" ? <p className="storage-note">Shared with everyone who has this app.</p> : null}
+      {storage === "d1" ? <p className="storage-note">Shared in Cloudflare for everyone who has this app.</p> : null}
     </>
   );
 }

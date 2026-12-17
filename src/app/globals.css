@@ -55,6 +55,7 @@ button { cursor: pointer; }
 .sidebar {
   min-width: 0;
   min-height: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   background: var(--paper);
@@ -169,8 +170,10 @@ button { cursor: pointer; }
 }
 
 .sidebar-body {
+  flex: 1;
   min-height: 0;
   overflow: auto;
+  overscroll-behavior: contain;
   padding: 4px 22px 28px;
   display: flex;
   flex-direction: column;
@@ -453,6 +456,7 @@ button:disabled { opacity: 0.55; cursor: wait; }
   position: relative;
   min-width: 0;
   min-height: 0;
+  overflow: hidden;
 }
 
 .map-pane .map-canvas,
@@ -611,16 +615,49 @@ button.pin.has-photo img {
 }
 
 @media (max-width: 800px) {
-  body { overflow: hidden; }
-
-  .app {
-    grid-template-columns: 1fr;
-    grid-template-rows: minmax(240px, 46dvh) minmax(0, 1fr);
+  html,
+  body {
+    height: auto;
+    overflow: auto;
   }
 
-  .map-pane { order: -1; }
+  body {
+    overflow-x: hidden;
+  }
 
-  .sidebar { border-right: 0; border-top: 1px solid var(--line); }
+  .app {
+    height: auto;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .map-pane {
+    order: -1;
+    flex: none;
+    height: 240px;
+    min-height: 240px;
+  }
+
+  .sidebar {
+    overflow: visible;
+    border-right: 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .sidebar-body {
+    flex: none;
+    overflow: visible;
+    padding-bottom: calc(28px + env(safe-area-inset-bottom));
+  }
+
+  .search-wrap input,
+  .field input,
+  .field textarea,
+  .link-row .secondary,
+  .primary {
+    font-size: 16px;
+  }
 
   .wordmark { font-size: 34px; }
 
@@ -628,7 +665,7 @@ button.pin.has-photo img {
 
   .link-row .secondary { width: 100%; }
 
-  .grid-3 { grid-template-columns: 1fr 1fr 1fr; }
+  .grid-3 { grid-template-columns: 1fr; }
 
   .map-hint { white-space: normal; width: max-content; max-width: calc(100% - 32px); text-align: center; }
 }

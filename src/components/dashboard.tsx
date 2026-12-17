@@ -204,6 +204,12 @@ export function Dashboard() {
   }, [load]);
 
   useEffect(() => {
+    if (!placing) return;
+    if (!window.matchMedia("(max-width: 800px)").matches) return;
+    document.querySelector(".map-pane")?.scrollIntoView({ block: "start" });
+  }, [placing]);
+
+  useEffect(() => {
     const q = query.trim();
     if (q.length < 3) {
       setResults([]);

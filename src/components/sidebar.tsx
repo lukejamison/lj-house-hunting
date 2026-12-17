@@ -261,7 +261,7 @@ export function Sidebar({
             onToggleStatus={onToggleStatus}
             onAdd={() => {
               onAdd();
-              searchRef.current?.focus();
+              if (!window.matchMedia("(max-width: 800px)").matches) searchRef.current?.focus();
             }}
             onSelect={onSelect}
           />
@@ -432,6 +432,7 @@ function HouseForm({
 }) {
   const addressRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
+    if (window.matchMedia("(max-width: 800px)").matches) return;
     addressRef.current?.focus();
   }, []);
 

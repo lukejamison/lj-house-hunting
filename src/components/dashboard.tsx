@@ -203,6 +203,41 @@ export function Dashboard() {
     void load();
   }, [load]);
 
+  const phonePane = draft ? "form" : selectedId ?? (placing ? "place" : "list");
+
+  useEffect(() => {
+    if (!window.matchMedia("(max-width: 800px)").matches) return;
+    const sidebar = document.querySelector(".sidebar");
+    if (sidebar instanceof HTMLElement) sidebar.scrollTo({ top: 0 });
+  }, [phonePane]);
+
+  useEffect(() => {
+    const sidebar = document.querySelector(".sidebar");
+    if (!(sidebar instanceof HTMLElement)) return;
+
+    const reveal = (target: HTMLElement) => {
+      if (!window.matchMedia("(max-width: 800px)").matches || !sidebar.contains(target)) return;
+      const limit = window.visualViewport?.height ?? window.innerHeight;
+      const rect = target.getBoundingClientRect();
+      if (rect.bottom > limit - 16) sidebar.scrollTop += rect.bottom - (limit - 28);
+      else if (rect.top < 8) sidebar.scrollTop += rect.top - 12;
+    };
+
+    const onFocus = (event: FocusEvent) => {
+      if (event.target instanceof HTMLElement) reveal(event.target);
+    };
+    const onResize = () => {
+      if (document.activeElement instanceof HTMLElement) reveal(document.activeElement);
+    };
+
+    sidebar.addEventListener("focusin", onFocus);
+    window.visualViewport?.addEventListener("resize", onResize);
+    return () => {
+      sidebar.removeEventListener("focusin", onFocus);
+      window.visualViewport?.removeEventListener("resize", onResize);
+    };
+  }, []);
+
   useEffect(() => {
     const q = query.trim();
     if (q.length < 3) {

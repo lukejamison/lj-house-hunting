@@ -1,0 +1,515 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import {
+  STATUSES,
+  formatFacts,
+  formatFoundOn,
+  formatPrice,
+  safeHref,
+  statusHint,
+  statusLabel,
+  type GeocodeHit,
+  type Listing,
+  type Status,
+} from "@/lib/houses";
+
+export type Draft = {
+  id: string | null;
+  address: string;
+  place: string;
+  latitude: number | null;
+  longitude: number | null;
+  foundOn: string;
+  foundBy: string;
+  status: Status;
+  price: string;
+  beds: string;
+  baths: string;
+  sqft: string;
+  listingUrl: string;
+  notes: string;
+  addressTouched: boolean;
+};
+
+type SidebarProps = {
+  listings: Listing[];
+  visible: Listing[];
+  hidden: Status[];
+  storage: "postgres" | "local" | null;
+  loadState: "loading" | "ready" | "error" | "unconfigured";
+  loadError: string;
+  onRetry: () => void;
+  onToggleStatus: (status: Status) => void;
+  query: string;
+  onQuery: (value: string) => void;
+  results: GeocodeHit[];
+  searchError: string;
+  onChooseHit: (hit: GeocodeHit) => void;
+  selected: Listing | null;
+  draft: Draft | null;
+  banner: string;
+  saving: boolean;
+  lookingUp: boolean;
+  onAdd: () => void;
+  onSelect: (id: string) => void;
+  onBack: () => void;
+  onEdit: () => void;
+  onStatus: (status: Status) => void;
+  onDraft: (patch: Partial<Draft>) => void;
+  onSave: () => void;
+  onCancel: () => void;
+  onDelete: (id: string) => void;
+};
+
+function houseCount(count: number): string {
+  return count === 1 ? "1 house" : `${count} houses`;
+}
+
+function StatusChips({
+  pressed,
+  counts,
+  onToggle,
+}: {
+  pressed: (status: Status) => boolean;
+  counts?: Record<Status, number>;
+  onToggle: (status: Status) => void;
+}) {
+  return (
+    <div className={counts ? "filters" : "picker"} role="group" aria-label={counts ? "Filter by status" : "Status"}>
+      {STATUSES.map((status) => (
+        <button
+          key={status.id}
+          type="button"
+          className="chip"
+          data-status={status.id}
+          aria-pressed={pressed(status.id)}
+          onClick={() => onToggle(status.id)}
+        >
+          <span className="dot" aria-hidden="true" />
+          {status.label}
+          {counts ? <span className="count">{counts[status.id]}</span> : null}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Sidebar({
+  listings,
+  visible,
+  hidden,
+  storage,
+  loadState,
+  loadError,
+  onRetry,
+  onToggleStatus,
+  query,
+  onQuery,
+  results,
+  searchError,
+  onChooseHit,
+  selected,
+  draft,
+  banner,
+  saving,
+  lookingUp,
+  onAdd,
+  onSelect,
+  onBack,
+  onEdit,
+  onStatus,
+  onDraft,
+  onSave,
+  onCancel,
+  onDelete,
+}: SidebarProps) {
+  const searchRef = useRef<HTMLInputElement>(null);
+  const counts = Object.fromEntries(STATUSES.map((status) => [status.id, 0])) as Record<Status, number>;
+  for (const listing of listings) counts[listing.status] += 1;
+
+  return (
+    <aside className="sidebar">
+      <header className="sidebar-head">
+        <p className="eyebrow">South Bay</p>
+        <h1 className="wordmark">Shortlist</h1>
+        <p className="lede">Houses we&apos;re finding, from Santa Monica through Redondo and Torrance.</p>
+      </header>
+      <div className="search-wrap">
+        <label className="field">
+          <span className="sr-only">Search an address</span>
+          <input
+            ref={searchRef}
+            value={query}
+            onChange={(event) => onQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && results[0]) {
+                event.preventDefault();
+                onChooseHit(results[0]);
+              }
+            }}
+            placeholder="Search an address"
+            autoComplete="off"
+            spellCheck={false}
+            role="combobox"
+            aria-expanded={results.length > 0}
+            aria-controls="address-results"
+            aria-label="Search an address"
+          />
+        </label>
+        {searchError ? <p className="search-error">{searchError}</p> : null}
+        {results.length > 0 ? (
+          <ul id="address-results" className="results" role="listbox">
+            {results.map((hit) => (
+              <li key={`${hit.latitude}:${hit.longitude}:${hit.label}`}>
+                <button type="button" role="option" onClick={() => onChooseHit(hit)}>
+                  {hit.label}
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+      <div className="sidebar-body">
+        {loadState === "loading" ? <p className="meta">Loading houses…</p> : null}
+        {loadState === "error" ? (
+          <div className="notice">
+            <h2>Couldn&apos;t load the list</h2>
+            <p>{loadError}</p>
+            <div className="actions">
+              <button type="button" className="secondary" onClick={onRetry}>
+                Try again
+              </button>
+            </div>
+          </div>
+        ) : null}
+        {loadState === "unconfigured" ? (
+          <div className="notice">
+            <h2>Connect storage to save houses</h2>
+            <p>{loadError}</p>
+          </div>
+        ) : null}
+
+        {draft ? (
+          <HouseForm
+            draft={draft}
+            banner={banner}
+            saving={saving}
+            lookingUp={lookingUp}
+            onDraft={onDraft}
+            onSave={onSave}
+            onCancel={onCancel}
+            onDelete={onDelete}
+          />
+        ) : selected ? (
+          <HouseDetail
+            listing={selected}
+            banner={banner}
+            saving={saving}
+            onBack={onBack}
+            onEdit={onEdit}
+            onStatus={onStatus}
+            onDelete={() => onDelete(selected.id)}
+          />
+        ) : (
+          <HouseList
+            listings={listings}
+            visible={visible}
+            hidden={hidden}
+            counts={counts}
+            loadState={loadState}
+            storage={storage}
+            onToggleStatus={onToggleStatus}
+            onAdd={() => {
+              onAdd();
+              searchRef.current?.focus();
+            }}
+            onSelect={onSelect}
+          />
+        )}
+      </div>
+    </aside>
+  );
+}
+
+function HouseList({
+  listings,
+  visible,
+  hidden,
+  counts,
+  loadState,
+  storage,
+  onToggleStatus,
+  onAdd,
+  onSelect,
+}: {
+  listings: Listing[];
+  visible: Listing[];
+  hidden: Status[];
+  counts: Record<Status, number>;
+  loadState: SidebarProps["loadState"];
+  storage: SidebarProps["storage"];
+  onToggleStatus: (status: Status) => void;
+  onAdd: () => void;
+  onSelect: (id: string) => void;
+}) {
+  const heading =
+    hidden.length === 0 ? houseCount(listings.length) : `${visible.length} of ${listings.length} shown`;
+
+  return (
+    <>
+      <StatusChips pressed={(status) => !hidden.includes(status)} counts={counts} onToggle={onToggleStatus} />
+      <div className="list-head">
+        <h2>{heading}</h2>
+        <button type="button" className="primary" onClick={onAdd}>
+          Add a house
+        </button>
+      </div>
+      {loadState === "ready" && listings.length === 0 ? (
+        <div className="empty">
+          <h2>No houses yet</h2>
+          <p>Search an address, or click the map, to mark one. Santa Monica, Redondo Beach, and Torrance are already in view.</p>
+        </div>
+      ) : null}
+      {loadState === "ready" && listings.length > 0 && visible.length === 0 ? (
+        <div className="empty">
+          <h2>Nothing in this view</h2>
+          <p>Turn a status back on to see those houses.</p>
+        </div>
+      ) : null}
+      <div className="list">
+        {visible.map((listing) => {
+          const facts = formatFacts(listing);
+          return (
+            <button
+              key={listing.id}
+              id={`house-${listing.id}`}
+              type="button"
+              className="card"
+              data-status={listing.status}
+              onClick={() => onSelect(listing.id)}
+            >
+              <span className="bar" aria-hidden="true" />
+              <span className="card-body">
+                <span className="card-top">
+                  <span className="address">{listing.address}</span>
+                  <span className="pill">{statusLabel(listing.status)}</span>
+                </span>
+                {listing.place ? <span className="place">{listing.place}</span> : null}
+                <span className="found">Found {formatFoundOn(listing.foundOn)}</span>
+                {facts ? <span className="meta">{facts}</span> : null}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {storage === "local" ? (
+        <p className="storage-note">Saved on this computer. Deploy with Neon so the whole family shares one list.</p>
+      ) : null}
+      {storage === "postgres" ? <p className="storage-note">Shared with everyone who has this app.</p> : null}
+    </>
+  );
+}
+
+function HouseDetail({
+  listing,
+  banner,
+  saving,
+  onBack,
+  onEdit,
+  onStatus,
+  onDelete,
+}: {
+  listing: Listing;
+  banner: string;
+  saving: boolean;
+  onBack: () => void;
+  onEdit: () => void;
+  onStatus: (status: Status) => void;
+  onDelete: () => void;
+}) {
+  const href = safeHref(listing.listingUrl);
+  const facts = [listing.beds != null ? `${listing.beds} bd` : "", listing.baths != null ? `${listing.baths} ba` : "", listing.sqft != null ? `${listing.sqft.toLocaleString("en-US")} sf` : ""]
+    .filter(Boolean)
+    .join(" · ");
+
+  return (
+    <article className="panel">
+      <button type="button" className="back" onClick={onBack}>
+        All houses
+      </button>
+      <p className="panel-kicker">{listing.place || "South Bay"}</p>
+      <h2>{listing.address}</h2>
+      <p className="found">
+        Found {formatFoundOn(listing.foundOn)}
+        {listing.foundBy ? ` · ${listing.foundBy}` : ""}
+      </p>
+      {listing.price != null ? <p className="price">{formatPrice(listing.price)}</p> : null}
+      {facts ? <p className="meta">{facts}</p> : null}
+      <StatusChips pressed={(status) => status === listing.status} onToggle={onStatus} />
+      <p className="hint">{statusHint(listing.status)}</p>
+      {listing.notes ? <p className="notes">{listing.notes}</p> : null}
+      {href ? (
+        <a href={href} target="_blank" rel="noreferrer">
+          Open listing
+        </a>
+      ) : null}
+      <p className="hint">Drag the pin if the spot is off.</p>
+      {banner ? <p className="banner">{banner}</p> : null}
+      <div className="actions">
+        <button type="button" className="secondary" onClick={onEdit} disabled={saving}>
+          Edit details
+        </button>
+        <button type="button" className="danger" onClick={onDelete} disabled={saving}>
+          Remove
+        </button>
+      </div>
+    </article>
+  );
+}
+
+function HouseForm({
+  draft,
+  banner,
+  saving,
+  lookingUp,
+  onDraft,
+  onSave,
+  onCancel,
+  onDelete,
+}: {
+  draft: Draft;
+  banner: string;
+  saving: boolean;
+  lookingUp: boolean;
+  onDraft: (patch: Partial<Draft>) => void;
+  onSave: () => void;
+  onCancel: () => void;
+  onDelete: (id: string) => void;
+}) {
+  const addressRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    addressRef.current?.focus();
+  }, []);
+
+  return (
+    <form
+      className="form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSave();
+      }}
+    >
+      <button type="button" className="back" onClick={onCancel}>
+        {draft.id ? "Back to house" : "All houses"}
+      </button>
+      <h2 className="panel-title">{draft.id ? "Edit house" : "New house"}</h2>
+      <label className="field">
+        <span>Address</span>
+        <input
+          ref={addressRef}
+          value={draft.address}
+          onChange={(event) => onDraft({ address: event.target.value })}
+          autoComplete="street-address"
+          spellCheck={false}
+          required
+          placeholder="1423 Ocean Ave"
+        />
+      </label>
+      {lookingUp ? <p className="lookup">Looking up that spot…</p> : null}
+      <label className="field">
+        <span>Area</span>
+        <input
+          value={draft.place}
+          onChange={(event) => onDraft({ place: event.target.value })}
+          placeholder="Santa Monica"
+        />
+      </label>
+      <div className="grid-2">
+        <label className="field">
+          <span>Found on</span>
+          <input
+            type="date"
+            value={draft.foundOn}
+            onChange={(event) => onDraft({ foundOn: event.target.value })}
+            required
+          />
+        </label>
+        <label className="field">
+          <span>Found by</span>
+          <input
+            value={draft.foundBy}
+            onChange={(event) => onDraft({ foundBy: event.target.value })}
+            placeholder="Alex"
+          />
+        </label>
+      </div>
+      <div className="field">
+        <span>Status</span>
+        <StatusChips pressed={(status) => status === draft.status} onToggle={(status) => onDraft({ status })} />
+        <p className="hint">{statusHint(draft.status)}</p>
+      </div>
+      <div className="grid-2">
+        <label className="field">
+          <span>Price</span>
+          <input
+            inputMode="numeric"
+            value={draft.price}
+            onChange={(event) => onDraft({ price: event.target.value })}
+            placeholder="1850000"
+          />
+        </label>
+        <label className="field">
+          <span>Listing link</span>
+          <input
+            value={draft.listingUrl}
+            onChange={(event) => onDraft({ listingUrl: event.target.value })}
+            placeholder="https://"
+            spellCheck={false}
+          />
+        </label>
+      </div>
+      <div className="grid-3">
+        <label className="field">
+          <span>Beds</span>
+          <input inputMode="numeric" value={draft.beds} onChange={(event) => onDraft({ beds: event.target.value })} />
+        </label>
+        <label className="field">
+          <span>Baths</span>
+          <input inputMode="decimal" value={draft.baths} onChange={(event) => onDraft({ baths: event.target.value })} />
+        </label>
+        <label className="field">
+          <span>Sq ft</span>
+          <input inputMode="numeric" value={draft.sqft} onChange={(event) => onDraft({ sqft: event.target.value })} />
+        </label>
+      </div>
+      <label className="field">
+        <span>Notes</span>
+        <textarea
+          value={draft.notes}
+          onChange={(event) => onDraft({ notes: event.target.value })}
+          placeholder="Big yard, needs a new roof, open house Sunday."
+        />
+      </label>
+      {draft.latitude == null ? (
+        <p className="hint">Click the map, or pick a search result, to drop the pin.</p>
+      ) : (
+        <p className="hint">Drag the pin if the spot is off.</p>
+      )}
+      {banner ? <p className="banner">{banner}</p> : null}
+      <div className="actions">
+        <button type="submit" className="primary" disabled={saving}>
+          {saving ? "Saving…" : "Save house"}
+        </button>
+        <button type="button" className="ghost" onClick={onCancel} disabled={saving}>
+          Cancel
+        </button>
+        {draft.id ? (
+          <button type="button" className="danger" onClick={() => onDelete(draft.id!)} disabled={saving}>
+            Remove
+          </button>
+        ) : null}
+      </div>
+    </form>
+  );
+}

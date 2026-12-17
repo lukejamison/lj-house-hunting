@@ -1,0 +1,162 @@
+import { randomUUID } from "node:crypto";
+import { sql } from "@/lib/db";
+import { isStatus, type Listing } from "@/lib/houses";
+import { type ListingInput } from "@/lib/listing-input";
+
+const ID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const LISTING_FIELDS = `
+  id,
+  address,
+  place,
+  latitude,
+  longitude,
+  found_on::text as found_on,
+  found_by,
+  status,
+  price,
+  beds::float8 as beds,
+  baths::float8 as baths,
+  sqft,
+  listing_url,
+  notes
+`;
+
+type ListingRow = {
+  id: string;
+  address: string;
+  place: string;
+  latitude: number | string;
+  longitude: number | string;
+  found_on: string;
+  found_by: string;
+  status: string;
+  price: number | string | null;
+  beds: number | string | null;
+  baths: number | string | null;
+  sqft: number | string | null;
+  listing_url: string;
+  notes: string;
+};
+
+function optionalNumber(value: number | string | null): number | null {
+  if (value == null || value === "") return null;
+  const numeric = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(numeric) ? numeric : null;
+}
+
+function toListing(row: ListingRow): Listing {
+  if (!isStatus(row.status)) {
+    throw new Error("A house has an unknown status.");
+  }
+  const latitude = Number(row.latitude);
+  const longitude = Number(row.longitude);
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+    throw new Error("A house is missing a map location.");
+  }
+  return {
+    id: row.id,
+    address: row.address,
+    place: row.place,
+    latitude,
+    longitude,
+    foundOn: String(row.found_on).slice(0, 10),
+    foundBy: row.found_by ?? "",
+    status: row.status,
+    price: optionalNumber(row.price),
+    beds: optionalNumber(row.beds),
+    baths: optionalNumber(row.baths),
+    sqft: optionalNumber(row.sqft),
+    listingUrl: row.listing_url ?? "",
+    notes: row.notes ?? "",
+  };
+}
+
+export function isListingId(value: string): boolean {
+  return ID_PATTERN.test(value);
+}
+
+export async function listListings(): Promise<Listing[]> {
+  const rows = await sql<ListingRow>(
+    `select ${LISTING_FIELDS}
+     from listings
+     order by found_on desc, address asc
+     limit 1000`,
+  );
+  return rows.map(toListing);
+}
+
+export async function createListing(input: ListingInput): Promise<Listing> {
+  const rows = await sql<ListingRow>(
+    `insert into listings (
+       id, address, place, latitude, longitude, found_on, found_by, status,
+       price, beds, baths, sqft, listing_url, notes
+     ) values (
+       $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14
+     )
+     returning ${LISTING_FIELDS}`,
+    [
+      randomUUID(),
+      input.address,
+      input.place,
+      input.latitude,
+      input.longitude,
+      input.foundOn,
+      input.foundBy,
+      input.status,
+      input.price,
+      input.beds,
+      input.baths,
+      input.sqft,
+      input.listingUrl,
+      input.notes,
+    ],
+  );
+  return toListing(rows[0]);
+}
+
+export async function updateListing(
+  id: string,
+  patch: Partial<ListingInput>,
+): Promise<Listing | null> {
+  if (!isListingId(id)) return null;
+
+  const sets: string[] = [];
+  const params: unknown[] = [];
+  const add = (column: string, value: unknown) => {
+    params.push(value);
+    sets.push(`${column} = $${params.length}`);
+  };
+
+  if (patch.address !== undefined) add("address", patch.address);
+  if (patch.place !== undefined) add("place", patch.place);
+  if (patch.latitude !== undefined && patch.longitude !== undefined) {
+    add("latitude", patch.latitude);
+    add("longitude", patch.longitude);
+  }
+  if (patch.foundOn !== undefined) add("found_on", patch.foundOn);
+  if (patch.foundBy !== undefined) add("found_by", patch.foundBy);
+  if (patch.status !== undefined) add("status", patch.status);
+  if (patch.price !== undefined) add("price", patch.price);
+  if (patch.beds !== undefined) add("beds", patch.beds);
+  if (patch.baths !== undefined) add("baths", patch.baths);
+  if (patch.sqft !== undefined) add("sqft", patch.sqft);
+  if (patch.listingUrl !== undefined) add("listing_url", patch.listingUrl);
+  if (patch.notes !== undefined) add("notes", patch.notes);
+  if (sets.length === 0) return null;
+
+  sets.push("updated_at = now()");
+  params.push(id);
+  const rows = await sql<ListingRow>(
+    `update listings set ${sets.join(", ")} where id = $${params.length} returning ${LISTING_FIELDS}`,
+    params,
+  );
+  return rows[0] ? toListing(rows[0]) : null;
+}
+
+export async function deleteListing(id: string): Promise<boolean> {
+  if (!isListingId(id)) return false;
+  const rows = await sql<{ id: string }>("delete from listings where id = $1 returning id", [id]);
+  return rows.length > 0;
+}

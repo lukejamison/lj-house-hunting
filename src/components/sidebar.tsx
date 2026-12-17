@@ -5,6 +5,7 @@ import {
   STATUSES,
   formatFacts,
   formatFoundOn,
+  formatSchools,
   formatPrice,
   safeHref,
   statusHint,
@@ -27,6 +28,9 @@ export type Draft = {
   beds: string;
   baths: string;
   sqft: string;
+  schoolElementary: string;
+  schoolMiddle: string;
+  schoolHigh: string;
   listingUrl: string;
   notes: string;
   addressTouched: boolean;
@@ -46,6 +50,11 @@ type SidebarProps = {
   results: GeocodeHit[];
   searchError: string;
   onChooseHit: (hit: GeocodeHit) => void;
+  zillowLink: string;
+  onZillowLink: (value: string) => void;
+  onImportLink: () => void;
+  importing: boolean;
+  zillowError: string;
   selected: Listing | null;
   draft: Draft | null;
   banner: string;
@@ -109,6 +118,11 @@ export function Sidebar({
   results,
   searchError,
   onChooseHit,
+  zillowLink,
+  onZillowLink,
+  onImportLink,
+  importing,
+  zillowError,
   selected,
   draft,
   banner,
@@ -157,6 +171,31 @@ export function Sidebar({
             aria-label="Search an address"
           />
         </label>
+        <form
+          className="link-row"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onImportLink();
+          }}
+        >
+          <label className="field">
+            <span className="sr-only">Zillow link</span>
+            <input
+              value={zillowLink}
+              onChange={(event) => onZillowLink(event.target.value)}
+              placeholder="Paste a Zillow link"
+              autoComplete="off"
+              spellCheck={false}
+              inputMode="url"
+              aria-label="Zillow link"
+            />
+          </label>
+          <button type="submit" className="secondary" disabled={importing || zillowLink.trim() === ""}>
+            {importing ? "Reading…" : "Use link"}
+          </button>
+        </form>
+        <p className="hint tight">Fills the address and drops the pin. Type the price and school scores from the listing.</p>
+        {zillowError ? <p className="search-error">{zillowError}</p> : null}
         {searchError ? <p className="search-error">{searchError}</p> : null}
         {results.length > 0 ? (
           <ul id="address-results" className="results" role="listbox">
@@ -268,7 +307,7 @@ function HouseList({
       {loadState === "ready" && listings.length === 0 ? (
         <div className="empty">
           <h2>No houses yet</h2>
-          <p>Search an address, or click the map, to mark one. Santa Monica, Redondo Beach, and Torrance are already in view.</p>
+          <p>Search an address, paste a Zillow link, or click the map. Santa Monica, Redondo Beach, and Torrance are already in view.</p>
         </div>
       ) : null}
       {loadState === "ready" && listings.length > 0 && visible.length === 0 ? (
@@ -280,6 +319,7 @@ function HouseList({
       <div className="list">
         {visible.map((listing) => {
           const facts = formatFacts(listing);
+          const schools = formatSchools(listing);
           return (
             <button
               key={listing.id}
@@ -298,6 +338,7 @@ function HouseList({
                 {listing.place ? <span className="place">{listing.place}</span> : null}
                 <span className="found">Found {formatFoundOn(listing.foundOn)}</span>
                 {facts ? <span className="meta">{facts}</span> : null}
+                {schools ? <span className="meta">{schools}</span> : null}
               </span>
             </button>
           );
@@ -332,6 +373,7 @@ function HouseDetail({
   const facts = [listing.beds != null ? `${listing.beds} bd` : "", listing.baths != null ? `${listing.baths} ba` : "", listing.sqft != null ? `${listing.sqft.toLocaleString("en-US")} sf` : ""]
     .filter(Boolean)
     .join(" · ");
+  const schools = formatSchools(listing);
 
   return (
     <article className="panel">
@@ -340,12 +382,14 @@ function HouseDetail({
       </button>
       <p className="panel-kicker">{listing.place || "South Bay"}</p>
       <h2>{listing.address}</h2>
+      {banner ? <p className="banner">{banner}</p> : null}
       <p className="found">
         Found {formatFoundOn(listing.foundOn)}
         {listing.foundBy ? ` · ${listing.foundBy}` : ""}
       </p>
       {listing.price != null ? <p className="price">{formatPrice(listing.price)}</p> : null}
       {facts ? <p className="meta">{facts}</p> : null}
+      {schools ? <p className="meta">{schools}</p> : null}
       <StatusChips pressed={(status) => status === listing.status} onToggle={onStatus} />
       <p className="hint">{statusHint(listing.status)}</p>
       {listing.notes ? <p className="notes">{listing.notes}</p> : null}
@@ -355,7 +399,6 @@ function HouseDetail({
         </a>
       ) : null}
       <p className="hint">Drag the pin if the spot is off.</p>
-      {banner ? <p className="banner">{banner}</p> : null}
       <div className="actions">
         <button type="button" className="secondary" onClick={onEdit} disabled={saving}>
           Edit details
@@ -404,6 +447,7 @@ function HouseForm({
         {draft.id ? "Back to house" : "All houses"}
       </button>
       <h2 className="panel-title">{draft.id ? "Edit house" : "New house"}</h2>
+      {banner ? <p className="banner">{banner}</p> : null}
       <label className="field">
         <span>Address</span>
         <input
@@ -483,6 +527,42 @@ function HouseForm({
           <input inputMode="numeric" value={draft.sqft} onChange={(event) => onDraft({ sqft: event.target.value })} />
         </label>
       </div>
+      <div className="field">
+        <span>School scores</span>
+        <div className="grid-3">
+          <label className="field">
+            <span>Elementary</span>
+            <input
+              inputMode="numeric"
+              value={draft.schoolElementary}
+              onChange={(event) => onDraft({ schoolElementary: event.target.value })}
+              placeholder="8"
+              aria-label="Elementary school score"
+            />
+          </label>
+          <label className="field">
+            <span>Middle</span>
+            <input
+              inputMode="numeric"
+              value={draft.schoolMiddle}
+              onChange={(event) => onDraft({ schoolMiddle: event.target.value })}
+              placeholder="7"
+              aria-label="Middle school score"
+            />
+          </label>
+          <label className="field">
+            <span>High</span>
+            <input
+              inputMode="numeric"
+              value={draft.schoolHigh}
+              onChange={(event) => onDraft({ schoolHigh: event.target.value })}
+              placeholder="9"
+              aria-label="High school score"
+            />
+          </label>
+        </div>
+        <p className="hint">The 1–10 scores on the Zillow listing. Leave any blank.</p>
+      </div>
       <label className="field">
         <span>Notes</span>
         <textarea
@@ -496,7 +576,6 @@ function HouseForm({
       ) : (
         <p className="hint">Drag the pin if the spot is off.</p>
       )}
-      {banner ? <p className="banner">{banner}</p> : null}
       <div className="actions">
         <button type="submit" className="primary" disabled={saving}>
           {saving ? "Saving…" : "Save house"}

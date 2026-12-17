@@ -91,6 +91,23 @@ button { cursor: pointer; }
 
 .search-wrap { position: relative; padding-top: 16px; padding-bottom: 12px; }
 
+.link-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 10px;
+}
+
+.link-row .field { flex: 1; min-width: 0; }
+
+.link-row .secondary {
+  flex: none;
+  white-space: nowrap;
+  padding: 11px 14px;
+}
+
+.hint.tight { margin: 8px 0 0; }
+
 .search-wrap input,
 .field input,
 .field textarea {
@@ -137,12 +154,18 @@ button { cursor: pointer; }
 .results button:hover,
 .results button:focus-visible { background: var(--sand); }
 
-.search-error,
-.banner {
+.search-error {
   margin: 8px 0 0;
   color: #8d3d49;
   font-size: 13px;
   line-height: 1.4;
+}
+
+.banner {
+  margin: 0;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.45;
 }
 
 .sidebar-body {
@@ -558,6 +581,10 @@ button.pin[data-status="draft"] {
   .sidebar { border-right: 0; border-top: 1px solid var(--line); }
 
   .wordmark { font-size: 34px; }
+
+  .link-row { flex-direction: column; align-items: stretch; }
+
+  .link-row .secondary { width: 100%; }
 
   .grid-3 { grid-template-columns: 1fr 1fr 1fr; }
 

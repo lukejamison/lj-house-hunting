@@ -66,6 +66,16 @@ function readMoney(value: unknown): number | null | Fail {
   return numeric;
 }
 
+function readScore(value: unknown, label: string): number | null | Fail {
+  if (value == null || value === "") return null;
+  const numeric =
+    typeof value === "number" ? value : typeof value === "string" ? Number(value.trim()) : Number.NaN;
+  if (!Number.isInteger(numeric) || numeric < 1 || numeric > 10) {
+    return fail(`${label} should be a whole number from 1 to 10.`);
+  }
+  return numeric;
+}
+
 function readWhole(value: unknown, label: string, max: number): number | null | Fail {
   if (value == null || value === "") return null;
   const numeric =
@@ -146,6 +156,12 @@ export function parseListingInput(body: unknown): Ok<ListingInput> | Fail {
   if (isFail(baths)) return baths;
   const sqft = readWhole(raw.sqft, "Square feet", 100_000);
   if (isFail(sqft)) return sqft;
+  const schoolElementary = readScore(raw.schoolElementary, "Elementary school score");
+  if (isFail(schoolElementary)) return schoolElementary;
+  const schoolMiddle = readScore(raw.schoolMiddle, "Middle school score");
+  if (isFail(schoolMiddle)) return schoolMiddle;
+  const schoolHigh = readScore(raw.schoolHigh, "High school score");
+  if (isFail(schoolHigh)) return schoolHigh;
 
   const listingUrl = readUrl(raw.listingUrl);
   if (isFail(listingUrl)) return listingUrl;
@@ -167,6 +183,9 @@ export function parseListingInput(body: unknown): Ok<ListingInput> | Fail {
       beds,
       baths,
       sqft,
+      schoolElementary,
+      schoolMiddle,
+      schoolHigh,
       listingUrl,
       notes,
     },
@@ -237,6 +256,21 @@ export function parseListingPatch(body: unknown): Ok<Partial<ListingInput>> | Fa
     const sqft = readWhole(raw.sqft, "Square feet", 100_000);
     if (isFail(sqft)) return sqft;
     value.sqft = sqft;
+  }
+  if ("schoolElementary" in raw) {
+    const schoolElementary = readScore(raw.schoolElementary, "Elementary school score");
+    if (isFail(schoolElementary)) return schoolElementary;
+    value.schoolElementary = schoolElementary;
+  }
+  if ("schoolMiddle" in raw) {
+    const schoolMiddle = readScore(raw.schoolMiddle, "Middle school score");
+    if (isFail(schoolMiddle)) return schoolMiddle;
+    value.schoolMiddle = schoolMiddle;
+  }
+  if ("schoolHigh" in raw) {
+    const schoolHigh = readScore(raw.schoolHigh, "High school score");
+    if (isFail(schoolHigh)) return schoolHigh;
+    value.schoolHigh = schoolHigh;
   }
   if ("listingUrl" in raw) {
     const listingUrl = readUrl(raw.listingUrl);

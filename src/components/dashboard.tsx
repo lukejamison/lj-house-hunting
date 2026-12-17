@@ -33,9 +33,10 @@ type FlyTarget = {
 function blankDraft(seed?: {
   address?: string;
   place?: string;
-  latitude: number;
-  longitude: number;
+  latitude?: number;
+  longitude?: number;
   touched?: boolean;
+  listingUrl?: string;
 }): Draft {
   let foundBy = "";
   try {
@@ -56,7 +57,10 @@ function blankDraft(seed?: {
     beds: "",
     baths: "",
     sqft: "",
-    listingUrl: "",
+    schoolElementary: "",
+    schoolMiddle: "",
+    schoolHigh: "",
+    listingUrl: seed?.listingUrl ?? "",
     notes: "",
     addressTouched: seed?.touched ?? false,
   };
@@ -76,6 +80,9 @@ function draftFromListing(listing: Listing): Draft {
     beds: listing.beds == null ? "" : String(listing.beds),
     baths: listing.baths == null ? "" : String(listing.baths),
     sqft: listing.sqft == null ? "" : String(listing.sqft),
+    schoolElementary: listing.schoolElementary == null ? "" : String(listing.schoolElementary),
+    schoolMiddle: listing.schoolMiddle == null ? "" : String(listing.schoolMiddle),
+    schoolHigh: listing.schoolHigh == null ? "" : String(listing.schoolHigh),
     listingUrl: listing.listingUrl,
     notes: listing.notes,
     addressTouched: true,
@@ -93,7 +100,10 @@ function draftIsDirty(draft: Draft): boolean {
     draft.listingUrl.trim() !== "" ||
     draft.beds.trim() !== "" ||
     draft.baths.trim() !== "" ||
-    draft.sqft.trim() !== ""
+    draft.sqft.trim() !== "" ||
+    draft.schoolElementary.trim() !== "" ||
+    draft.schoolMiddle.trim() !== "" ||
+    draft.schoolHigh.trim() !== ""
   );
 }
 
@@ -110,6 +120,9 @@ function payloadFromDraft(draft: Draft) {
     beds: draft.beds,
     baths: draft.baths,
     sqft: draft.sqft,
+    schoolElementary: draft.schoolElementary,
+    schoolMiddle: draft.schoolMiddle,
+    schoolHigh: draft.schoolHigh,
     listingUrl: draft.listingUrl,
     notes: draft.notes,
   };
@@ -135,6 +148,9 @@ export function Dashboard() {
   const [loadError, setLoadError] = useState("");
   const [hidden, setHidden] = useState<Status[]>([]);
   const [query, setQuery] = useState("");
+  const [zillowLink, setZillowLink] = useState("");
+  const [zillowError, setZillowError] = useState("");
+  const [importing, setImporting] = useState(false);
   const [results, setResults] = useState<GeocodeHit[]>([]);
   const [searchError, setSearchError] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -335,6 +351,60 @@ export function Dashboard() {
     setFlyTo({ longitude, latitude, zoom, token: Date.now() });
   }
 
+  async function onImportLink() {
+    const url = zillowLink.trim();
+    if (!url) return;
+    if (!requestLeave()) return;
+    setImporting(true);
+    setZillowError("");
+    try {
+      const response = await fetch("/api/listing-link", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url }),
+      });
+      const data = (await response.json().catch(() => ({}))) as {
+        error?: unknown;
+        address?: string;
+        place?: string;
+        latitude?: number;
+        longitude?: number;
+        listingUrl?: string;
+      };
+      if (
+        !response.ok ||
+        typeof data.address !== "string" ||
+        typeof data.latitude !== "number" ||
+        typeof data.longitude !== "number" ||
+        typeof data.listingUrl !== "string"
+      ) {
+        throw new Error(typeof data.error === "string" ? data.error : "Couldn't read that link.");
+      }
+      setZillowLink("");
+      setQuery("");
+      setResults([]);
+      setSearchError("");
+      setSelectedId(null);
+      setPlacing(false);
+      setDraft(
+        blankDraft({
+          address: data.address,
+          place: typeof data.place === "string" ? data.place : "",
+          latitude: data.latitude,
+          longitude: data.longitude,
+          touched: true,
+          listingUrl: data.listingUrl,
+        }),
+      );
+      setBanner("Address and pin are filled in. Add the price and the school scores from the Zillow page, then save.");
+      fly(data.longitude, data.latitude, 16);
+    } catch (error) {
+      setZillowError(error instanceof Error ? error.message : "Couldn't read that link.");
+    } finally {
+      setImporting(false);
+    }
+  }
+
   function onAdd() {
     if (!requestLeave()) return;
     setDraft(null);
@@ -516,6 +586,14 @@ export function Dashboard() {
         results={results}
         searchError={searchError}
         onChooseHit={onChooseHit}
+        zillowLink={zillowLink}
+        onZillowLink={(value) => {
+          setZillowLink(value);
+          if (zillowError) setZillowError("");
+        }}
+        onImportLink={() => void onImportLink()}
+        importing={importing}
+        zillowError={zillowError}
         selected={selected}
         draft={draft}
         banner={banner}

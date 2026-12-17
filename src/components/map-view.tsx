@@ -14,6 +14,7 @@ export type MapPin = {
   label: string;
   selected: boolean;
   draggable: boolean;
+  imageUrl?: string;
 };
 
 type FlyTarget = {
@@ -103,10 +104,21 @@ export default function MapView({ pins, flyTo, hint, onSelect, onDrop, onMove }:
     markersRef.current = pins.map((pin) => {
       const element = document.createElement("button");
       element.type = "button";
-      element.className = `pin${pin.selected ? " is-selected" : ""}`;
+      element.className = `pin${pin.selected ? " is-selected" : ""}${pin.imageUrl ? " has-photo" : ""}`;
       element.dataset.status = pin.status;
       element.title = pin.label;
       element.setAttribute("aria-label", pin.label);
+      if (pin.imageUrl) {
+        const image = document.createElement("img");
+        image.src = pin.imageUrl;
+        image.alt = "";
+        image.draggable = false;
+        image.addEventListener("error", () => {
+          image.remove();
+          element.classList.remove("has-photo");
+        });
+        element.append(image);
+      }
       element.addEventListener("click", (event) => {
         event.stopPropagation();
         if (pin.id !== "draft") callbacks.current.onSelect(pin.id);
@@ -167,6 +179,7 @@ export default function MapView({ pins, flyTo, hint, onSelect, onDrop, onMove }:
         </button>
       </div>
       {hint ? <p className="map-hint">{hint}</p> : null}
+      {pins.some((pin) => pin.imageUrl) ? <p className="map-credit">Aerial pins © Esri</p> : null}
     </div>
   );
 }

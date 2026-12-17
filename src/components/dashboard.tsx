@@ -179,6 +179,7 @@ export function Dashboard() {
   const [saving, setSaving] = useState(false);
   const [lookingUp, setLookingUp] = useState(false);
   const [placing, setPlacing] = useState(false);
+  const [mapTall, setMapTall] = useState(false);
   const [flyTo, setFlyTo] = useState<FlyTarget | null>(null);
   const lookupToken = useRef(0);
   const draftRef = useRef(draft);
@@ -719,14 +720,24 @@ export function Dashboard() {
         onCancel={onCancel}
         onDelete={(id) => void onDelete(id)}
       />
-      <MapView
-        pins={pins}
-        flyTo={flyTo}
-        hint={hint}
-        onSelect={onSelect}
-        onDrop={onDrop}
-        onMove={onMove}
-      />
+      <div className={`map-shell${mapTall ? " is-tall" : ""}`}>
+        <MapView
+          pins={pins}
+          flyTo={flyTo}
+          hint={hint}
+          onSelect={onSelect}
+          onDrop={onDrop}
+          onMove={onMove}
+        />
+        <button
+          type="button"
+          className="map-resize"
+          aria-pressed={mapTall}
+          onClick={() => setMapTall((tall) => !tall)}
+        >
+          {mapTall ? "Smaller map" : "Bigger map"}
+        </button>
+      </div>
     </div>
   );
 }

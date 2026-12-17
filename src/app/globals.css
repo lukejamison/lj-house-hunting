@@ -113,10 +113,34 @@ button { cursor: pointer; }
 .field input,
 .field textarea {
   width: 100%;
+  min-width: 0;
   border: 1px solid var(--line);
   background: white;
   border-radius: 12px;
   padding: 11px 12px;
+}
+
+.field input[type="date"] {
+  display: block;
+  appearance: none;
+  -webkit-appearance: none;
+  line-height: 1.25;
+}
+
+.field input[type="date"]::-webkit-datetime-edit,
+.field input[type="date"]::-webkit-datetime-edit-fields-wrapper {
+  padding: 0;
+  margin: 0;
+}
+
+.field input[type="date"]::-webkit-date-and-time-value {
+  text-align: left;
+  margin: 0;
+}
+
+.field input[type="date"]::-webkit-calendar-picker-indicator {
+  margin: 0 0 0 8px;
+  padding: 0;
 }
 
 .search-wrap input:focus,
@@ -411,10 +435,10 @@ button:disabled { opacity: 0.55; cursor: wait; }
 }
 
 .grid-2,
-.grid-3 { display: grid; gap: 10px; }
+.grid-3 { display: grid; gap: 10px; min-width: 0; }
 
-.grid-2 { grid-template-columns: 1fr 1fr; }
-.grid-3 { grid-template-columns: 1fr 1fr 1fr; }
+.grid-2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.grid-3 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); }
 
 .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 
@@ -452,8 +476,18 @@ button:disabled { opacity: 0.55; cursor: wait; }
 
 .storage-note { margin: 4px 0 0; }
 
+.map-shell {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.map-resize { display: none; }
+
 .map-pane {
   position: relative;
+  flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
@@ -648,12 +682,37 @@ button.pin[data-status="draft"] { --pin: var(--lagoon); }
     overflow: hidden;
   }
 
-  .map-pane {
+  .map-shell {
     order: -1;
+    flex: none;
+  }
+
+  .map-pane {
     flex: none;
     height: clamp(150px, 30svh, 200px);
     min-height: 150px;
     touch-action: none;
+  }
+
+  .map-shell.is-tall .map-pane {
+    height: min(68svh, calc(100svh - 168px));
+  }
+
+  .grid-2 { grid-template-columns: minmax(0, 1fr); }
+
+  .map-resize {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 16px;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    background: #fffdf9;
+    color: var(--lagoon);
+    font-size: 16px;
+    font-weight: 700;
   }
 
   .map-controls {

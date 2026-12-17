@@ -143,7 +143,7 @@ async function send(url: string, method: string, body?: unknown): Promise<Listin
 
 export function Dashboard() {
   const [listings, setListings] = useState<Listing[]>([]);
-  const [storage, setStorage] = useState<"postgres" | "local" | null>(null);
+  const [storage, setStorage] = useState<"d1" | "local" | null>(null);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error" | "unconfigured">("loading");
   const [loadError, setLoadError] = useState("");
   const [hidden, setHidden] = useState<Status[]>([]);
@@ -180,7 +180,7 @@ export function Dashboard() {
         setLoadError(
           typeof data.error === "string"
             ? data.error
-            : "Connect a Postgres database to save houses.",
+            : "Connect Cloudflare D1 to save houses.",
         );
         return;
       }
@@ -188,7 +188,7 @@ export function Dashboard() {
         throw new Error(typeof data.error === "string" ? data.error : "Couldn't load houses.");
       }
       setListings(data.listings ?? []);
-      setStorage(data.storage === "postgres" ? "postgres" : "local");
+      setStorage(data.storage === "d1" ? "d1" : "local");
       setLoadState("ready");
       setLoadError("");
     } catch (error) {

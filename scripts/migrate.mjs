@@ -1,43 +1,46 @@
 import { readdir, readFile } from "node:fs/promises";
-import pg from "pg";
 
-const url = process.env.DATABASE_URL?.trim() ?? "";
-const files = (await readdir("migrations").catch(() => []))
-  .filter((file) => file.endsWith(".sql"))
-  .sort();
+const accountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim() ?? "";
+const databaseId = process.env.CLOUDFLARE_D1_DATABASE_ID?.trim() ?? "";
+const apiToken = process.env.CLOUDFLARE_API_TOKEN?.trim() ?? "";
 
-if (url === "" || files.length === 0) {
+if (accountId === "" || databaseId === "" || apiToken === "") {
   console.log("migrate: nothing to do");
   process.exit(0);
 }
 
-// The session lock needs a direct connection: DATABASE_URL may go through a
-// transaction pooler, which would keep the lock after this script exits.
-const client = new pg.Client({
-  connectionString: process.env.DATABASE_URL_UNPOOLED?.trim() || url,
-});
-await client.connect();
-try {
-  await client.query("set lock_timeout = '60s'");
-  await client.query("select pg_advisory_lock(7272741)");
-  await client.query(
-    "create table if not exists schema_migrations (name text primary key, applied_at timestamptz not null default now())",
+const files = (await readdir("migrations").catch(() => []))
+  .filter((file) => file.endsWith(".sql"))
+  .sort();
+
+async function query(sql, params = []) {
+  const response = await fetch(
+    `https://api.cloudflare.com/client/v4/accounts/${accountId}/d1/database/${databaseId}/query`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ sql, params }),
+    },
   );
-  const done = new Set(
-    (await client.query("select name from schema_migrations")).rows.map((row) => row.name),
-  );
-  for (const file of files.filter((name) => !done.has(name))) {
-    await client.query("begin");
-    try {
-      await client.query(await readFile(`migrations/${file}`, "utf8"));
-      await client.query("insert into schema_migrations (name) values ($1)", [file]);
-      await client.query("commit");
-      console.log(`migrate: applied ${file}`);
-    } catch (error) {
-      await client.query("rollback");
-      throw error;
-    }
+  const body = await response.json().catch(() => null);
+  const failed = body?.result?.find((item) => item.success === false);
+  if (!response.ok || !body?.success || failed) {
+    const message =
+      failed?.error || body?.errors?.[0]?.message || `D1 request failed (${response.status})`;
+    throw new Error(message);
   }
-} finally {
-  await client.end();
+  return body.result?.[0]?.results ?? [];
+}
+
+await query(
+  "create table if not exists schema_migrations (name text primary key, applied_at text not null default (datetime('now')))",
+);
+const done = new Set((await query("select name from schema_migrations")).map((row) => row.name));
+for (const file of files.filter((name) => !done.has(name))) {
+  await query(await readFile(`migrations/${file}`, "utf8"));
+  await query("insert into schema_migrations (name) values (?)", [file]);
+  console.log(`migrate: applied ${file}`);
 }

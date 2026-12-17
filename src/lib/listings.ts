@@ -12,12 +12,12 @@ const LISTING_FIELDS = `
   place,
   latitude,
   longitude,
-  found_on::text as found_on,
+  found_on,
   found_by,
   status,
   price,
-  beds::float8 as beds,
-  baths::float8 as baths,
+  beds,
+  baths,
   sqft,
   school_elementary,
   school_middle,
@@ -102,7 +102,7 @@ export async function createListing(input: ListingInput): Promise<Listing> {
        id, address, place, latitude, longitude, found_on, found_by, status,
        price, beds, baths, sqft, school_elementary, school_middle, school_high, listing_url, notes
      ) values (
-       $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17
+       ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
      )
      returning ${LISTING_FIELDS}`,
     [
@@ -138,7 +138,7 @@ export async function updateListing(
   const params: unknown[] = [];
   const add = (column: string, value: unknown) => {
     params.push(value);
-    sets.push(`${column} = $${params.length}`);
+    sets.push(`${column} = ?`);
   };
 
   if (patch.address !== undefined) add("address", patch.address);
@@ -161,10 +161,10 @@ export async function updateListing(
   if (patch.notes !== undefined) add("notes", patch.notes);
   if (sets.length === 0) return null;
 
-  sets.push("updated_at = now()");
+  sets.push("updated_at = datetime('now')");
   params.push(id);
   const rows = await sql<ListingRow>(
-    `update listings set ${sets.join(", ")} where id = $${params.length} returning ${LISTING_FIELDS}`,
+    `update listings set ${sets.join(", ")} where id = ? returning ${LISTING_FIELDS}`,
     params,
   );
   return rows[0] ? toListing(rows[0]) : null;
@@ -172,6 +172,6 @@ export async function updateListing(
 
 export async function deleteListing(id: string): Promise<boolean> {
   if (!isListingId(id)) return false;
-  const rows = await sql<{ id: string }>("delete from listings where id = $1 returning id", [id]);
+  const rows = await sql<{ id: string }>("delete from listings where id = ? returning id", [id]);
   return rows.length > 0;
 }

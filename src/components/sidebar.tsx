@@ -5,6 +5,7 @@ import {
   STATUSES,
   formatFacts,
   formatFoundOn,
+  formatSchools,
   formatPrice,
   safeHref,
   statusHint,
@@ -27,6 +28,9 @@ export type Draft = {
   beds: string;
   baths: string;
   sqft: string;
+  schoolElementary: string;
+  schoolMiddle: string;
+  schoolHigh: string;
   listingUrl: string;
   notes: string;
   addressTouched: boolean;
@@ -190,7 +194,7 @@ export function Sidebar({
             {importing ? "Reading…" : "Use link"}
           </button>
         </form>
-        <p className="hint tight">Fills the address and drops the pin. You add the price and size.</p>
+        <p className="hint tight">Fills the address and drops the pin. Type the price and school scores from the listing.</p>
         {zillowError ? <p className="search-error">{zillowError}</p> : null}
         {searchError ? <p className="search-error">{searchError}</p> : null}
         {results.length > 0 ? (
@@ -315,6 +319,7 @@ function HouseList({
       <div className="list">
         {visible.map((listing) => {
           const facts = formatFacts(listing);
+          const schools = formatSchools(listing);
           return (
             <button
               key={listing.id}
@@ -333,6 +338,7 @@ function HouseList({
                 {listing.place ? <span className="place">{listing.place}</span> : null}
                 <span className="found">Found {formatFoundOn(listing.foundOn)}</span>
                 {facts ? <span className="meta">{facts}</span> : null}
+                {schools ? <span className="meta">{schools}</span> : null}
               </span>
             </button>
           );
@@ -367,6 +373,7 @@ function HouseDetail({
   const facts = [listing.beds != null ? `${listing.beds} bd` : "", listing.baths != null ? `${listing.baths} ba` : "", listing.sqft != null ? `${listing.sqft.toLocaleString("en-US")} sf` : ""]
     .filter(Boolean)
     .join(" · ");
+  const schools = formatSchools(listing);
 
   return (
     <article className="panel">
@@ -382,6 +389,7 @@ function HouseDetail({
       </p>
       {listing.price != null ? <p className="price">{formatPrice(listing.price)}</p> : null}
       {facts ? <p className="meta">{facts}</p> : null}
+      {schools ? <p className="meta">{schools}</p> : null}
       <StatusChips pressed={(status) => status === listing.status} onToggle={onStatus} />
       <p className="hint">{statusHint(listing.status)}</p>
       {listing.notes ? <p className="notes">{listing.notes}</p> : null}
@@ -518,6 +526,42 @@ function HouseForm({
           <span>Sq ft</span>
           <input inputMode="numeric" value={draft.sqft} onChange={(event) => onDraft({ sqft: event.target.value })} />
         </label>
+      </div>
+      <div className="field">
+        <span>School scores</span>
+        <div className="grid-3">
+          <label className="field">
+            <span>Elementary</span>
+            <input
+              inputMode="numeric"
+              value={draft.schoolElementary}
+              onChange={(event) => onDraft({ schoolElementary: event.target.value })}
+              placeholder="8"
+              aria-label="Elementary school score"
+            />
+          </label>
+          <label className="field">
+            <span>Middle</span>
+            <input
+              inputMode="numeric"
+              value={draft.schoolMiddle}
+              onChange={(event) => onDraft({ schoolMiddle: event.target.value })}
+              placeholder="7"
+              aria-label="Middle school score"
+            />
+          </label>
+          <label className="field">
+            <span>High</span>
+            <input
+              inputMode="numeric"
+              value={draft.schoolHigh}
+              onChange={(event) => onDraft({ schoolHigh: event.target.value })}
+              placeholder="9"
+              aria-label="High school score"
+            />
+          </label>
+        </div>
+        <p className="hint">The 1–10 scores on the Zillow listing. Leave any blank.</p>
       </div>
       <label className="field">
         <span>Notes</span>

@@ -57,6 +57,9 @@ function blankDraft(seed?: {
     beds: "",
     baths: "",
     sqft: "",
+    schoolElementary: "",
+    schoolMiddle: "",
+    schoolHigh: "",
     listingUrl: seed?.listingUrl ?? "",
     notes: "",
     addressTouched: seed?.touched ?? false,
@@ -77,6 +80,9 @@ function draftFromListing(listing: Listing): Draft {
     beds: listing.beds == null ? "" : String(listing.beds),
     baths: listing.baths == null ? "" : String(listing.baths),
     sqft: listing.sqft == null ? "" : String(listing.sqft),
+    schoolElementary: listing.schoolElementary == null ? "" : String(listing.schoolElementary),
+    schoolMiddle: listing.schoolMiddle == null ? "" : String(listing.schoolMiddle),
+    schoolHigh: listing.schoolHigh == null ? "" : String(listing.schoolHigh),
     listingUrl: listing.listingUrl,
     notes: listing.notes,
     addressTouched: true,
@@ -94,7 +100,10 @@ function draftIsDirty(draft: Draft): boolean {
     draft.listingUrl.trim() !== "" ||
     draft.beds.trim() !== "" ||
     draft.baths.trim() !== "" ||
-    draft.sqft.trim() !== ""
+    draft.sqft.trim() !== "" ||
+    draft.schoolElementary.trim() !== "" ||
+    draft.schoolMiddle.trim() !== "" ||
+    draft.schoolHigh.trim() !== ""
   );
 }
 
@@ -111,6 +120,9 @@ function payloadFromDraft(draft: Draft) {
     beds: draft.beds,
     baths: draft.baths,
     sqft: draft.sqft,
+    schoolElementary: draft.schoolElementary,
+    schoolMiddle: draft.schoolMiddle,
+    schoolHigh: draft.schoolHigh,
     listingUrl: draft.listingUrl,
     notes: draft.notes,
   };
@@ -384,7 +396,7 @@ export function Dashboard() {
           listingUrl: data.listingUrl,
         }),
       );
-      setBanner("Address and pin are filled in from the Zillow link. Add the price and size, then save.");
+      setBanner("Address and pin are filled in. Add the price and the school scores from the Zillow page, then save.");
       fly(data.longitude, data.latitude, 16);
     } catch (error) {
       setZillowError(error instanceof Error ? error.message : "Couldn't read that link.");

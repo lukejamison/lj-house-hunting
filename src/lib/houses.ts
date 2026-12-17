@@ -41,6 +41,9 @@ export type Listing = {
   beds: number | null;
   baths: number | null;
   sqft: number | null;
+  schoolElementary: number | null;
+  schoolMiddle: number | null;
+  schoolHigh: number | null;
   listingUrl: string;
   notes: string;
 };
@@ -104,6 +107,16 @@ export function formatFacts(listing: Pick<Listing, "price" | "beds" | "baths" | 
   if (listing.beds != null) parts.push(`${formatCount(listing.beds)} bd`);
   if (listing.baths != null) parts.push(`${formatCount(listing.baths)} ba`);
   if (listing.sqft != null) parts.push(`${listing.sqft.toLocaleString("en-US")} sf`);
+  return parts.join(" · ");
+}
+
+export function formatSchools(
+  listing: Pick<Listing, "schoolElementary" | "schoolMiddle" | "schoolHigh">,
+): string {
+  const parts: string[] = [];
+  if (listing.schoolElementary != null) parts.push(`Elem ${listing.schoolElementary}`);
+  if (listing.schoolMiddle != null) parts.push(`Middle ${listing.schoolMiddle}`);
+  if (listing.schoolHigh != null) parts.push(`High ${listing.schoolHigh}`);
   return parts.join(" · ");
 }
 

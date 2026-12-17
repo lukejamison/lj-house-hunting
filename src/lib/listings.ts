@@ -19,6 +19,9 @@ const LISTING_FIELDS = `
   beds::float8 as beds,
   baths::float8 as baths,
   sqft,
+  school_elementary,
+  school_middle,
+  school_high,
   listing_url,
   notes
 `;
@@ -36,6 +39,9 @@ type ListingRow = {
   beds: number | string | null;
   baths: number | string | null;
   sqft: number | string | null;
+  school_elementary: number | string | null;
+  school_middle: number | string | null;
+  school_high: number | string | null;
   listing_url: string;
   notes: string;
 };
@@ -68,6 +74,9 @@ function toListing(row: ListingRow): Listing {
     beds: optionalNumber(row.beds),
     baths: optionalNumber(row.baths),
     sqft: optionalNumber(row.sqft),
+    schoolElementary: optionalNumber(row.school_elementary),
+    schoolMiddle: optionalNumber(row.school_middle),
+    schoolHigh: optionalNumber(row.school_high),
     listingUrl: row.listing_url ?? "",
     notes: row.notes ?? "",
   };
@@ -91,9 +100,9 @@ export async function createListing(input: ListingInput): Promise<Listing> {
   const rows = await sql<ListingRow>(
     `insert into listings (
        id, address, place, latitude, longitude, found_on, found_by, status,
-       price, beds, baths, sqft, listing_url, notes
+       price, beds, baths, sqft, school_elementary, school_middle, school_high, listing_url, notes
      ) values (
-       $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14
+       $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17
      )
      returning ${LISTING_FIELDS}`,
     [
@@ -109,6 +118,9 @@ export async function createListing(input: ListingInput): Promise<Listing> {
       input.beds,
       input.baths,
       input.sqft,
+      input.schoolElementary,
+      input.schoolMiddle,
+      input.schoolHigh,
       input.listingUrl,
       input.notes,
     ],
@@ -142,6 +154,9 @@ export async function updateListing(
   if (patch.beds !== undefined) add("beds", patch.beds);
   if (patch.baths !== undefined) add("baths", patch.baths);
   if (patch.sqft !== undefined) add("sqft", patch.sqft);
+  if (patch.schoolElementary !== undefined) add("school_elementary", patch.schoolElementary);
+  if (patch.schoolMiddle !== undefined) add("school_middle", patch.schoolMiddle);
+  if (patch.schoolHigh !== undefined) add("school_high", patch.schoolHigh);
   if (patch.listingUrl !== undefined) add("listing_url", patch.listingUrl);
   if (patch.notes !== undefined) add("notes", patch.notes);
   if (sets.length === 0) return null;

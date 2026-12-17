@@ -3,14 +3,15 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  formatPrice,
   statusLabel,
+  streetLine,
   todayInLosAngeles,
   type GeocodeHit,
   type Listing,
   type Status,
 } from "@/lib/houses";
 import type { MapPin } from "@/components/map-view";
-import { aerialPreviewUrl } from "@/lib/map-style";
 import { isZillowListingUrl } from "@/lib/zillow-link";
 import { Sidebar, type Draft } from "@/components/sidebar";
 
@@ -39,6 +40,7 @@ function blankDraft(seed?: {
   longitude?: number;
   touched?: boolean;
   listingUrl?: string;
+  photoUrl?: string;
 }): Draft {
   let foundBy = "";
   try {
@@ -63,6 +65,7 @@ function blankDraft(seed?: {
     schoolMiddle: "",
     schoolHigh: "",
     listingUrl: seed?.listingUrl ?? "",
+    photoUrl: seed?.photoUrl ?? "",
     notes: "",
     addressTouched: seed?.touched ?? false,
   };
@@ -86,6 +89,7 @@ function draftFromListing(listing: Listing): Draft {
     schoolMiddle: listing.schoolMiddle == null ? "" : String(listing.schoolMiddle),
     schoolHigh: listing.schoolHigh == null ? "" : String(listing.schoolHigh),
     listingUrl: listing.listingUrl,
+    photoUrl: listing.photoUrl,
     notes: listing.notes,
     addressTouched: true,
   };
@@ -109,6 +113,19 @@ function draftIsDirty(draft: Draft): boolean {
   );
 }
 
+function draftPrice(value: string): number | null {
+  if (!value.trim()) return null;
+  const numeric = Number(value.replace(/[$,\s]/g, ""));
+  if (!Number.isInteger(numeric) || numeric < 0) return null;
+  return numeric;
+}
+
+function pinLabel(address: string, price: number | null, extra: string): string {
+  return [streetLine(address) || address, price == null ? "" : formatPrice(price), extra]
+    .filter(Boolean)
+    .join(", ");
+}
+
 function payloadFromDraft(draft: Draft) {
   return {
     address: draft.address,
@@ -126,6 +143,7 @@ function payloadFromDraft(draft: Draft) {
     schoolMiddle: draft.schoolMiddle,
     schoolHigh: draft.schoolHigh,
     listingUrl: draft.listingUrl,
+    photoUrl: draft.photoUrl,
     notes: draft.notes,
   };
 }
@@ -164,6 +182,7 @@ export function Dashboard() {
   const [flyTo, setFlyTo] = useState<FlyTarget | null>(null);
   const lookupToken = useRef(0);
   const draftRef = useRef(draft);
+  const photoAttempted = useRef(new Set<string>());
   draftRef.current = draft;
 
   const load = useCallback(async () => {
@@ -202,6 +221,40 @@ export function Dashboard() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (loadState !== "ready") return;
+    const missing = listings.filter(
+      (listing) =>
+        isZillowListingUrl(listing.listingUrl) &&
+        listing.photoUrl === "" &&
+        !photoAttempted.current.has(listing.id),
+    );
+    if (missing.length === 0) return;
+    for (const listing of missing) photoAttempted.current.add(listing.id);
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const response = await fetch("/api/listing-photos", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ids: missing.slice(0, 12).map((listing) => listing.id) }),
+          signal: controller.signal,
+        });
+        const data = (await response.json().catch(() => ({}))) as { listings?: Listing[] };
+        if (controller.signal.aborted) return;
+        if (!response.ok || !data.listings?.length) return;
+        setListings((current) =>
+          current.map((listing) => data.listings?.find((next) => next.id === listing.id) ?? listing),
+        );
+      } catch {
+        if (controller.signal.aborted) {
+          for (const listing of missing) photoAttempted.current.delete(listing.id);
+        }
+      }
+    })();
+    return () => controller.abort();
+  }, [listings, loadState]);
 
   const phonePane = draft ? "form" : selectedId ?? (placing ? "place" : "list");
 
@@ -358,25 +411,26 @@ export function Dashboard() {
         latitude: listing.latitude,
         longitude: listing.longitude,
         status: listing.status,
-        label: `${listing.address}, ${statusLabel(listing.status)}`,
+        label: pinLabel(listing.address, listing.price, statusLabel(listing.status)),
+        street: streetLine(listing.address),
+        priceLabel: listing.price == null ? "" : formatPrice(listing.price),
         selected: listing.id === selectedId && !draft,
         draggable: listing.id === selectedId && !draft,
-        imageUrl: isZillowListingUrl(listing.listingUrl)
-          ? aerialPreviewUrl(listing.latitude, listing.longitude)
-          : undefined,
+        imageUrl: listing.photoUrl || undefined,
       }));
     if (draft?.latitude != null && draft.longitude != null) {
+      const price = draftPrice(draft.price);
       items.push({
         id: "draft",
         latitude: draft.latitude,
         longitude: draft.longitude,
         status: draft.id ? draft.status : "draft",
-        label: draft.address || "New house",
+        label: pinLabel(draft.address || "New house", price, "new house"),
+        street: streetLine(draft.address) || "New house",
+        priceLabel: price == null ? "" : formatPrice(price),
         selected: true,
         draggable: true,
-        imageUrl: isZillowListingUrl(draft.listingUrl)
-          ? aerialPreviewUrl(draft.latitude, draft.longitude)
-          : undefined,
+        imageUrl: draft.photoUrl || undefined,
       });
     }
     return items;
@@ -413,6 +467,7 @@ export function Dashboard() {
         latitude?: number;
         longitude?: number;
         listingUrl?: string;
+        photoUrl?: string;
       };
       if (
         !response.ok ||
@@ -437,9 +492,14 @@ export function Dashboard() {
           longitude: data.longitude,
           touched: true,
           listingUrl: data.listingUrl,
+          photoUrl: typeof data.photoUrl === "string" ? data.photoUrl : "",
         }),
       );
-      setBanner("Address and pin are filled in. Add the price and the school scores from the Zillow page, then save.");
+      setBanner(
+        typeof data.photoUrl === "string" && data.photoUrl
+          ? "Address, pin, and listing photo are filled in. Add the price and the school scores from the Zillow page, then save."
+          : "Address and pin are filled in. Add the price and the school scores from the Zillow page, then save.",
+      );
       fly(data.longitude, data.latitude, 16);
     } catch (error) {
       setZillowError(error instanceof Error ? error.message : "Couldn't read that link.");

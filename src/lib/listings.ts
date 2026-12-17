@@ -23,6 +23,7 @@ const LISTING_FIELDS = `
   school_middle,
   school_high,
   listing_url,
+  photo_url,
   notes
 `;
 
@@ -43,6 +44,7 @@ type ListingRow = {
   school_middle: number | string | null;
   school_high: number | string | null;
   listing_url: string;
+  photo_url: string | null;
   notes: string;
 };
 
@@ -78,12 +80,19 @@ function toListing(row: ListingRow): Listing {
     schoolMiddle: optionalNumber(row.school_middle),
     schoolHigh: optionalNumber(row.school_high),
     listingUrl: row.listing_url ?? "",
+    photoUrl: row.photo_url ?? "",
     notes: row.notes ?? "",
   };
 }
 
 export function isListingId(value: string): boolean {
   return ID_PATTERN.test(value);
+}
+
+export async function getListing(id: string): Promise<Listing | null> {
+  if (!isListingId(id)) return null;
+  const rows = await sql<ListingRow>(`select ${LISTING_FIELDS} from listings where id = ?`, [id]);
+  return rows[0] ? toListing(rows[0]) : null;
 }
 
 export async function listListings(): Promise<Listing[]> {
@@ -100,9 +109,9 @@ export async function createListing(input: ListingInput): Promise<Listing> {
   const rows = await sql<ListingRow>(
     `insert into listings (
        id, address, place, latitude, longitude, found_on, found_by, status,
-       price, beds, baths, sqft, school_elementary, school_middle, school_high, listing_url, notes
+       price, beds, baths, sqft, school_elementary, school_middle, school_high, listing_url, photo_url, notes
      ) values (
-       ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+       ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
      )
      returning ${LISTING_FIELDS}`,
     [
@@ -122,6 +131,7 @@ export async function createListing(input: ListingInput): Promise<Listing> {
       input.schoolMiddle,
       input.schoolHigh,
       input.listingUrl,
+      input.photoUrl,
       input.notes,
     ],
   );
@@ -158,6 +168,7 @@ export async function updateListing(
   if (patch.schoolMiddle !== undefined) add("school_middle", patch.schoolMiddle);
   if (patch.schoolHigh !== undefined) add("school_high", patch.schoolHigh);
   if (patch.listingUrl !== undefined) add("listing_url", patch.listingUrl);
+  if (patch.photoUrl !== undefined) add("photo_url", patch.photoUrl);
   if (patch.notes !== undefined) add("notes", patch.notes);
   if (sets.length === 0) return null;
 

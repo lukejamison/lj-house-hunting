@@ -10,6 +10,8 @@ import {
   type Status,
 } from "@/lib/houses";
 import type { MapPin } from "@/components/map-view";
+import { aerialPreviewUrl } from "@/lib/map-style";
+import { isZillowListingUrl } from "@/lib/zillow-link";
 import { Sidebar, type Draft } from "@/components/sidebar";
 
 const MapView = dynamic(() => import("@/components/map-view"), {
@@ -324,6 +326,9 @@ export function Dashboard() {
         label: `${listing.address}, ${statusLabel(listing.status)}`,
         selected: listing.id === selectedId && !draft,
         draggable: listing.id === selectedId && !draft,
+        imageUrl: isZillowListingUrl(listing.listingUrl)
+          ? aerialPreviewUrl(listing.latitude, listing.longitude)
+          : undefined,
       }));
     if (draft?.latitude != null && draft.longitude != null) {
       items.push({
@@ -334,6 +339,9 @@ export function Dashboard() {
         label: draft.address || "New house",
         selected: true,
         draggable: true,
+        imageUrl: isZillowListingUrl(draft.listingUrl)
+          ? aerialPreviewUrl(draft.latitude, draft.longitude)
+          : undefined,
       });
     }
     return items;

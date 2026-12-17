@@ -556,6 +556,48 @@ button.pin[data-status="draft"] {
   box-shadow: 0 0 0 6px rgba(14, 107, 102, 0.28);
 }
 
+button.pin.has-photo,
+button.pin.has-photo.is-selected {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  border: 3px solid var(--pin, var(--lagoon));
+  background: #d5e3dc;
+  overflow: hidden;
+  padding: 0;
+}
+
+button.pin.has-photo.is-selected {
+  width: 58px;
+  height: 58px;
+  box-shadow:
+    0 0 0 5px color-mix(in srgb, var(--pin, var(--lagoon)) 35%, transparent),
+    0 2px 8px rgba(28, 36, 48, 0.35);
+}
+
+button.pin.has-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.map-credit {
+  position: absolute;
+  z-index: 2;
+  left: 10px;
+  bottom: 6px;
+  margin: 0;
+  color: #243040;
+  background: rgba(255, 253, 249, 0.86);
+  border-radius: 6px;
+  padding: 1px 5px;
+  font-size: 10px;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
 .maplibregl-ctrl-group {
   border: 0 !important;
   border-radius: 12px !important;

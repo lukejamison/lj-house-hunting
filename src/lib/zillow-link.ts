@@ -22,6 +22,15 @@ function normalizeInput(raw: string): string {
   return trimmed;
 }
 
+export function isZillowListingUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return (url.protocol === "https:" || url.protocol === "http:") && ZILLOW_HOSTS.has(url.hostname);
+  } catch {
+    return false;
+  }
+}
+
 export function parseZillowLink(raw: string): ParsedZillowLink {
   if (raw.trim().length > 2000) {
     throw new ZillowLinkError("That link is too long.");

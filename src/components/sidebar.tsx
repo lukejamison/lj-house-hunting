@@ -194,7 +194,7 @@ export function Sidebar({
             {importing ? "Reading…" : "Use link"}
           </button>
         </form>
-        <p className="hint tight">Fills the address and drops the pin. Type the price and school scores from the listing.</p>
+        <p className="hint tight">Fills the address and drops an aerial photo on the pin. Type the price and school scores from the listing.</p>
         {zillowError ? <p className="search-error">{zillowError}</p> : null}
         {searchError ? <p className="search-error">{searchError}</p> : null}
         {results.length > 0 ? (

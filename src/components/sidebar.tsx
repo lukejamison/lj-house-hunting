@@ -46,6 +46,11 @@ type SidebarProps = {
   results: GeocodeHit[];
   searchError: string;
   onChooseHit: (hit: GeocodeHit) => void;
+  zillowLink: string;
+  onZillowLink: (value: string) => void;
+  onImportLink: () => void;
+  importing: boolean;
+  zillowError: string;
   selected: Listing | null;
   draft: Draft | null;
   banner: string;
@@ -109,6 +114,11 @@ export function Sidebar({
   results,
   searchError,
   onChooseHit,
+  zillowLink,
+  onZillowLink,
+  onImportLink,
+  importing,
+  zillowError,
   selected,
   draft,
   banner,
@@ -157,6 +167,31 @@ export function Sidebar({
             aria-label="Search an address"
           />
         </label>
+        <form
+          className="link-row"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onImportLink();
+          }}
+        >
+          <label className="field">
+            <span className="sr-only">Zillow link</span>
+            <input
+              value={zillowLink}
+              onChange={(event) => onZillowLink(event.target.value)}
+              placeholder="Paste a Zillow link"
+              autoComplete="off"
+              spellCheck={false}
+              inputMode="url"
+              aria-label="Zillow link"
+            />
+          </label>
+          <button type="submit" className="secondary" disabled={importing || zillowLink.trim() === ""}>
+            {importing ? "Reading…" : "Use link"}
+          </button>
+        </form>
+        <p className="hint tight">Fills the address and drops the pin. You add the price and size.</p>
+        {zillowError ? <p className="search-error">{zillowError}</p> : null}
         {searchError ? <p className="search-error">{searchError}</p> : null}
         {results.length > 0 ? (
           <ul id="address-results" className="results" role="listbox">
@@ -268,7 +303,7 @@ function HouseList({
       {loadState === "ready" && listings.length === 0 ? (
         <div className="empty">
           <h2>No houses yet</h2>
-          <p>Search an address, or click the map, to mark one. Santa Monica, Redondo Beach, and Torrance are already in view.</p>
+          <p>Search an address, paste a Zillow link, or click the map. Santa Monica, Redondo Beach, and Torrance are already in view.</p>
         </div>
       ) : null}
       {loadState === "ready" && listings.length > 0 && visible.length === 0 ? (
@@ -340,6 +375,7 @@ function HouseDetail({
       </button>
       <p className="panel-kicker">{listing.place || "South Bay"}</p>
       <h2>{listing.address}</h2>
+      {banner ? <p className="banner">{banner}</p> : null}
       <p className="found">
         Found {formatFoundOn(listing.foundOn)}
         {listing.foundBy ? ` · ${listing.foundBy}` : ""}
@@ -355,7 +391,6 @@ function HouseDetail({
         </a>
       ) : null}
       <p className="hint">Drag the pin if the spot is off.</p>
-      {banner ? <p className="banner">{banner}</p> : null}
       <div className="actions">
         <button type="button" className="secondary" onClick={onEdit} disabled={saving}>
           Edit details
@@ -404,6 +439,7 @@ function HouseForm({
         {draft.id ? "Back to house" : "All houses"}
       </button>
       <h2 className="panel-title">{draft.id ? "Edit house" : "New house"}</h2>
+      {banner ? <p className="banner">{banner}</p> : null}
       <label className="field">
         <span>Address</span>
         <input
@@ -496,7 +532,6 @@ function HouseForm({
       ) : (
         <p className="hint">Drag the pin if the spot is off.</p>
       )}
-      {banner ? <p className="banner">{banner}</p> : null}
       <div className="actions">
         <button type="submit" className="primary" disabled={saving}>
           {saving ? "Saving…" : "Save house"}

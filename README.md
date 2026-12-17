@@ -1,6 +1,8 @@
 # Shortlist
 
-A family map for houses you're looking at, from Santa Monica through Redondo Beach and Torrance. Drop a pin, note the day you found it, and mark it not viewed, viewed, active, pending, or dismissed.
+A family map for houses you're looking at, from Santa Monica through Redondo Beach and Torrance. Drop a pin, paste a Zillow listing link, note the day you found it, and mark it not viewed, viewed, active, pending, or dismissed.
+
+A full `zillow.com/homedetails/…` link fills the address, drops the pin, and saves the link. Zillow does not let other sites read the price, beds, or baths, so those stay for you to type.
 
 The street map is [OpenFreeMap](https://openfreemap.org/) (a Mapbox-style vector map, no API key). Satellite is Esri World Imagery. Neither needs a Google or Mapbox bill.
 

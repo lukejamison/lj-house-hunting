@@ -9,9 +9,11 @@ const KINDS = {
   "image/gif": "photo",
   "image/heic": "photo",
   "image/heif": "photo",
+  "image/heic-sequence": "photo",
   "video/mp4": "video",
   "video/webm": "video",
   "video/quicktime": "video",
+  "video/x-m4v": "video",
 } as const;
 
 export const ALLOWED_CONTENT_TYPES = Object.keys(KINDS);

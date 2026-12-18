@@ -12,7 +12,100 @@ import {
   type MediaCount,
 } from "@/lib/media-kinds";
 
-const ACCEPT = "image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,video/mp4,video/quicktime,video/webm,.jpg,.jpeg,.png,.webp,.gif,.heic,.heif,.mp4,.m4v,.mov,.webm";
+// iOS throws away the photo when the file input is clipped, or when `accept`
+// lists specific types it does not recognize. A fresh input on the page,
+// asking only for images and videos, is what the photo sheet will hand back.
+function chooseFiles(onChosen: (files: File[]) => void): { release: () => void } {
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = "image/*,video/*";
+  input.multiple = true;
+  input.tabIndex = -1;
+  input.setAttribute("aria-hidden", "true");
+  input.style.position = "fixed";
+  input.style.left = "0";
+  input.style.top = "0";
+  input.style.width = "100%";
+  input.style.height = "48px";
+  input.style.opacity = "0.01";
+  input.style.fontSize = "16px";
+  document.body.appendChild(input);
+
+  let settled = false;
+  let obscured = false;
+  let poll = 0;
+
+  const onVisibility = () => {
+    if (document.visibilityState === "hidden") markObscured();
+    else returned();
+  };
+
+  const stopWatching = () => {
+    input.removeEventListener("change", take);
+    input.removeEventListener("cancel", dismiss);
+    window.removeEventListener("blur", markObscured);
+    window.removeEventListener("focus", returned);
+    document.removeEventListener("visibilitychange", onVisibility);
+    window.clearTimeout(poll);
+  };
+
+  const take = () => {
+    if (settled) return;
+    const chosen = Array.from(input.files ?? []);
+    if (chosen.length === 0) return;
+    settled = true;
+    stopWatching();
+    onChosen(chosen);
+  };
+
+  const dismiss = () => {
+    if (settled) return;
+    settled = true;
+    stopWatching();
+    input.remove();
+  };
+
+  const markObscured = () => {
+    obscured = true;
+  };
+
+  const returned = () => {
+    if (settled || !obscured || document.visibilityState === "hidden") return;
+    obscured = false;
+    let tries = 0;
+    const check = () => {
+      if (settled) return;
+      if ((input.files?.length ?? 0) > 0) {
+        take();
+        return;
+      }
+      tries += 1;
+      if (tries < 8) poll = window.setTimeout(check, 250);
+      else dismiss();
+    };
+    window.clearTimeout(poll);
+    poll = window.setTimeout(check, 400);
+  };
+
+  input.addEventListener("change", take);
+  input.addEventListener("cancel", dismiss);
+  window.addEventListener("blur", markObscured);
+  window.addEventListener("focus", returned);
+  document.addEventListener("visibilitychange", onVisibility);
+  input.click();
+  window.setTimeout(() => {
+    input.style.pointerEvents = "none";
+  }, 0);
+
+  return {
+    release() {
+      settled = true;
+      stopWatching();
+      input.value = "";
+      input.remove();
+    },
+  };
+}
 
 export function HouseMedia({
   listingId,
@@ -27,6 +120,7 @@ export function HouseMedia({
   const [busy, setBusy] = useState("");
   const [unpreviewable, setUnpreviewable] = useState<string[]>([]);
   const onCountRef = useRef(onCount);
+  const statusRef = useRef<HTMLDivElement>(null);
   onCountRef.current = onCount;
 
   const refresh = useCallback(async () => {
@@ -49,6 +143,11 @@ export function HouseMedia({
   }, [listingId]);
 
   useEffect(() => {
+    if (!error && !busy) return;
+    statusRef.current?.scrollIntoView({ block: "center" });
+  }, [error, busy]);
+
+  useEffect(() => {
     let cancelled = false;
     void refresh().catch((loadError: unknown) => {
       if (!cancelled) {
@@ -61,13 +160,21 @@ export function HouseMedia({
   }, [refresh]);
 
   async function onFiles(files: File[]) {
-    if (files.length === 0) return;
+    if (files.length === 0) {
+      setError("That photo didn't come through. Try choosing it again.");
+      return;
+    }
     setError("");
+    setBusy("Uploading…");
     for (const file of files) {
       const contentType = normalizeType(file.type, file.name);
       const kind = kindForType(contentType);
       if (!kind) {
         setError("Use a jpeg, png, webp, gif, heic, mp4, mov, or webm.");
+        continue;
+      }
+      if (file.size <= 0) {
+        setError("That photo hasn't finished downloading. Open it in Photos, then try again.");
         continue;
       }
       if (file.size > limitFor(kind)) {
@@ -139,22 +246,25 @@ export function HouseMedia({
       {uploads === "unavailable" ? (
         <p className="banner">Photo and video uploads aren't connected on this deploy yet.</p>
       ) : (
-        <label className="secondary file-button">
+        <button
+          type="button"
+          className="secondary file-button"
+          disabled={busy !== ""}
+          onClick={() => {
+            const picker = chooseFiles((chosen) => {
+              void onFiles(chosen).finally(() => picker.release());
+            });
+          }}
+        >
           {busy || "Add photos or videos"}
-          <input
-            type="file"
-            accept={ACCEPT}
-            multiple
-            disabled={busy !== ""}
-            onChange={(event) => {
-              const chosen = [...(event.target.files ?? [])];
-              event.target.value = "";
-              void onFiles(chosen);
-            }}
-          />
-        </label>
+        </button>
       )}
-      {error ? <p className="banner">{error}</p> : null}
+      {busy || error ? (
+        <div ref={statusRef}>
+          {busy ? <p className="banner" role="status">{busy}</p> : null}
+          {error ? <p className="banner media-error" role="alert">{error}</p> : null}
+        </div>
+      ) : null}
       {media.length > 0 ? (
         <div className="media-grid">
           {media.map((item) => (

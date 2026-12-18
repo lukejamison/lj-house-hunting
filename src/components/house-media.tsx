@@ -4,11 +4,14 @@ import { upload } from "@vercel/blob/client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { HouseMedia, UploadMode } from "@/lib/media";
 import {
+  formatByteLimit,
   kindForType,
   limitFor,
   mediaPathname,
   normalizeType,
+  PHOTO_BYTES,
   tooBigMessage,
+  VIDEO_BYTES,
   type MediaCount,
 } from "@/lib/media-kinds";
 
@@ -190,6 +193,9 @@ export function HouseMedia({
             clientPayload: JSON.stringify({ listingId, name: file.name }),
             contentType,
             multipart: file.size > 10 * 1024 * 1024,
+            onUploadProgress: ({ percentage }) => {
+              setBusy(`Uploading ${file.name}… ${Math.round(percentage)}%`);
+            },
           });
           const response = await fetch(`/api/listings/${listingId}/media`, {
             method: "POST",
@@ -242,7 +248,9 @@ export function HouseMedia({
   return (
     <section className="media-block">
       <h3>Photos and videos</h3>
-      <p className="hint">Everyone who opens this app can see what you add. Photos up to 15 MB. Videos up to 100 MB.</p>
+      <p className="hint">
+        Everyone who opens this app can see what you add. Photos up to {formatByteLimit(PHOTO_BYTES)}. Videos up to {formatByteLimit(VIDEO_BYTES)}. Keep this page open while a long video uploads.
+      </p>
       {uploads === "unavailable" ? (
         <p className="banner">Photo and video uploads aren't connected on this deploy yet.</p>
       ) : (

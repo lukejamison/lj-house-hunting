@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { GeocodeError, searchAddresses } from "@/lib/geocode";
+import { fetchZillowFacts } from "@/lib/zillow-details";
 import { ZillowLinkError, parseZillowLink } from "@/lib/zillow-link";
 import { firstListingPhoto } from "@/lib/zillow-photo";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 30;
 
 function json(data: unknown, status = 200) {
   return NextResponse.json(data, {
@@ -26,9 +28,10 @@ export async function POST(request: Request) {
 
   try {
     const parsed = parseZillowLink(url);
-    const [hits, photoUrl] = await Promise.all([
+    const [hits, photoUrl, facts] = await Promise.all([
       searchAddresses(parsed.addressQuery),
       firstListingPhoto(parsed.listingUrl),
+      fetchZillowFacts(parsed.listingUrl),
     ]);
     const hit = hits[0];
     if (!hit) {
@@ -47,6 +50,12 @@ export async function POST(request: Request) {
       listingUrl: parsed.listingUrl,
       photoUrl,
       parcel: hit.parcel ?? null,
+      price: facts?.price ?? "",
+      beds: facts?.beds ?? "",
+      baths: facts?.baths ?? "",
+      sqft: facts?.sqft ?? "",
+      notes: facts?.notes ?? "",
+      detailsReady: facts !== null,
     });
   } catch (error) {
     if (error instanceof ZillowLinkError) return json({ error: error.message }, 400);

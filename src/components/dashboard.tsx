@@ -36,6 +36,23 @@ type FlyTarget = {
   token: number;
 };
 
+function textField(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
+function importBanner(photo: boolean, details: boolean): string {
+  if (details && photo) {
+    return "Address, pin, listing photo, price, size, and description are filled in. Add the school scores, then save.";
+  }
+  if (details) {
+    return "Address, pin, price, size, and description are filled in. Add the school scores, then save.";
+  }
+  if (photo) {
+    return "Address, pin, and listing photo are filled in. The listing details didn't come through, so type the price and the school scores, then save.";
+  }
+  return "Address and pin are filled in. The listing details didn't come through, so type the price and the school scores, then save.";
+}
+
 function blankDraft(seed?: {
   address?: string;
   place?: string;
@@ -44,6 +61,11 @@ function blankDraft(seed?: {
   touched?: boolean;
   listingUrl?: string;
   photoUrl?: string;
+  price?: string;
+  beds?: string;
+  baths?: string;
+  sqft?: string;
+  notes?: string;
 }): Draft {
   let foundBy = "";
   try {
@@ -60,16 +82,16 @@ function blankDraft(seed?: {
     foundOn: todayInLosAngeles(),
     foundBy,
     status: "not_viewed",
-    price: "",
-    beds: "",
-    baths: "",
-    sqft: "",
+    price: seed?.price ?? "",
+    beds: seed?.beds ?? "",
+    baths: seed?.baths ?? "",
+    sqft: seed?.sqft ?? "",
     schoolElementary: "",
     schoolMiddle: "",
     schoolHigh: "",
     listingUrl: seed?.listingUrl ?? "",
     photoUrl: seed?.photoUrl ?? "",
-    notes: "",
+    notes: seed?.notes ?? "",
     addressTouched: seed?.touched ?? false,
   };
 }
@@ -528,6 +550,12 @@ export function Dashboard({ mapboxToken }: { mapboxToken: string }) {
         listingUrl?: string;
         photoUrl?: string;
         parcel?: unknown;
+        price?: unknown;
+        beds?: unknown;
+        baths?: unknown;
+        sqft?: unknown;
+        notes?: unknown;
+        detailsReady?: unknown;
       };
       if (
         !response.ok ||
@@ -544,24 +572,27 @@ export function Dashboard({ mapboxToken }: { mapboxToken: string }) {
       setSearchError("");
       setSelectedId(null);
       setPlacing(false);
-    const importedParcel = parcelGeometry(data.parcel);
-    setDraftParcel(importedParcel);
-    setDraft(
-      blankDraft({
-        address: data.address,
-        place: typeof data.place === "string" ? data.place : "",
-        latitude: data.latitude,
-        longitude: data.longitude,
-        touched: true,
-        listingUrl: data.listingUrl,
-        photoUrl: typeof data.photoUrl === "string" ? data.photoUrl : "",
-      }),
-    );
-      setBanner(
-        typeof data.photoUrl === "string" && data.photoUrl
-          ? "Address, pin, and listing photo are filled in. Add the price and the school scores from the Zillow page, then save."
-          : "Address and pin are filled in. Add the price and the school scores from the Zillow page, then save.",
+      const importedParcel = parcelGeometry(data.parcel);
+      const photoUrl = typeof data.photoUrl === "string" ? data.photoUrl : "";
+      const detailsReady = data.detailsReady === true;
+      setDraftParcel(importedParcel);
+      setDraft(
+        blankDraft({
+          address: data.address,
+          place: typeof data.place === "string" ? data.place : "",
+          latitude: data.latitude,
+          longitude: data.longitude,
+          touched: true,
+          listingUrl: data.listingUrl,
+          photoUrl,
+          price: textField(data.price),
+          beds: textField(data.beds),
+          baths: textField(data.baths),
+          sqft: textField(data.sqft),
+          notes: textField(data.notes),
+        }),
       );
+      setBanner(importBanner(Boolean(photoUrl), detailsReady));
       fly(data.longitude, data.latitude, importedParcel ? 17 : 16);
     } catch (error) {
       setZillowError(error instanceof Error ? error.message : "Couldn't read that link.");

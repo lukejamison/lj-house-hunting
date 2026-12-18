@@ -623,6 +623,40 @@ button:disabled { opacity: 0.55; cursor: wait; }
   font-weight: 650;
 }
 
+.trip {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+a.maps-link {
+  align-self: flex-start;
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 650;
+}
+
+.trip-list {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trip-list li { display: contents; }
+
+.trip-time {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.trip-place {
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
 .address,
 .panel h2,
 .form h2 { overflow-wrap: anywhere; }
@@ -987,9 +1021,12 @@ button.pin[data-status="draft"] { --pin: var(--lagoon); }
   .field input,
   .search-wrap input,
   .link-row .secondary,
-  .primary {
+  .primary,
+  a.maps-link {
     min-height: 44px;
   }
+
+  a.maps-link { font-size: 16px; }
 
   .chip { min-height: 36px; }
 

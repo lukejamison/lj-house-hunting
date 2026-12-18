@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { HouseMedia } from "@/components/house-media";
+import { HouseTrip } from "@/components/house-trip";
 import { HouseVotes } from "@/components/house-votes";
 import { formatMediaCount, type MediaCount } from "@/lib/media-kinds";
 import { formatVoteLine, type Vote } from "@/lib/vote-kinds";
@@ -430,6 +431,11 @@ function HouseDetail({
       </button>
       <p className="panel-kicker">{listing.place || "South Bay"}</p>
       <h2>{listing.address}</h2>
+      <HouseTrip
+        latitude={listing.latitude}
+        longitude={listing.longitude}
+        label={listing.place ? `${listing.address}, ${listing.place}` : listing.address}
+      />
       <HouseMedia
         listingId={listing.id}
         coverUrl={listing.photoUrl}

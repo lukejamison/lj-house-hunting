@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import maplibregl from "maplibre-gl";
-import "maplibre-gl/dist/maplibre-gl.css";
+import mapboxgl from "mapbox-gl";
+import "mapbox-gl/dist/mapbox-gl.css";
 import type { Status } from "@/lib/houses";
 import { SATELLITE_STYLE, SOUTH_BAY_BOUNDS, SOUTH_BAY_PADDING, STREET_STYLE } from "@/lib/map-style";
 
@@ -27,6 +27,7 @@ type FlyTarget = {
 };
 
 type MapViewProps = {
+  accessToken: string;
   pins: MapPin[];
   flyTo: FlyTarget | null;
   hint: string | null;
@@ -35,14 +36,15 @@ type MapViewProps = {
   onMove: (id: string, latitude: number, longitude: number) => void;
 };
 
-export default function MapView({ pins, flyTo, hint, onSelect, onDrop, onMove }: MapViewProps) {
+export default function MapView({ accessToken, pins, flyTo, hint, onSelect, onDrop, onMove }: MapViewProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const mapRef = useRef<maplibregl.Map | null>(null);
-  const markersRef = useRef<maplibregl.Marker[]>([]);
+  const mapRef = useRef<mapboxgl.Map | null>(null);
+  const markersRef = useRef<mapboxgl.Marker[]>([]);
   const callbacks = useRef({ onSelect, onDrop, onMove });
   const [ready, setReady] = useState(false);
   const [satellite, setSatellite] = useState(false);
   const [styleEpoch, setStyleEpoch] = useState(0);
+  const [rejected, setRejected] = useState(false);
   const lastFly = useRef<number | null>(null);
   const skipFirstStyle = useRef(true);
 
@@ -50,9 +52,11 @@ export default function MapView({ pins, flyTo, hint, onSelect, onDrop, onMove }:
 
   useEffect(() => {
     const container = containerRef.current;
-    if (!container) return;
+    const token = accessToken.trim();
+    if (!container || token === "") return;
 
-    const map = new maplibregl.Map({
+    mapboxgl.accessToken = token;
+    const map = new mapboxgl.Map({
       container,
       style: STREET_STYLE,
       bounds: SOUTH_BAY_BOUNDS,
@@ -60,15 +64,19 @@ export default function MapView({ pins, flyTo, hint, onSelect, onDrop, onMove }:
       maxZoom: 18,
       attributionControl: false,
     });
-    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
-    map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
+    map.addControl(new mapboxgl.NavigationControl({ showCompass: false }), "top-right");
+    map.addControl(new mapboxgl.AttributionControl({ compact: true }), "bottom-right");
     map.on("load", () => setReady(true));
     map.on("style.load", () => setStyleEpoch((value) => value + 1));
+    map.on("error", (event) => {
+      const status = "status" in event.error ? Number(event.error.status) : 0;
+      if (status === 401 || status === 403) setRejected(true);
+    });
     map.on("click", (event) => {
       const target = event.originalEvent.target;
       if (
         target instanceof Element &&
-        target.closest(".pin, .map-controls, .maplibregl-ctrl")
+        target.closest(".pin, .map-controls, .mapboxgl-ctrl")
       ) {
         return;
       }
@@ -87,7 +95,7 @@ export default function MapView({ pins, flyTo, hint, onSelect, onDrop, onMove }:
       mapRef.current = null;
       setReady(false);
     };
-  }, []);
+  }, [accessToken]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -147,7 +155,7 @@ export default function MapView({ pins, flyTo, hint, onSelect, onDrop, onMove }:
         if (pin.id !== "draft") callbacks.current.onSelect(pin.id);
       });
 
-      const marker = new maplibregl.Marker({
+      const marker = new mapboxgl.Marker({
         element,
         anchor: "bottom",
         draggable: pin.draggable,
@@ -185,23 +193,35 @@ export default function MapView({ pins, flyTo, hint, onSelect, onDrop, onMove }:
     });
   }
 
+  const missing = accessToken.trim() === "";
+
   return (
     <div className="map-pane">
-      <div ref={containerRef} className="map-canvas" />
-      <div className="map-controls">
-        <div className="seg" role="group" aria-label="Map style">
-          <button type="button" aria-pressed={!satellite} onClick={() => setSatellite(false)}>
-            Map
-          </button>
-          <button type="button" aria-pressed={satellite} onClick={() => setSatellite(true)}>
-            Satellite
+      {missing || rejected ? (
+        <div className="map-fallback">
+          {missing
+            ? "Add MAPBOX_TOKEN on Vercel, then redeploy, to load the map."
+            : "Mapbox rejected that token. Use a public pk. token and redeploy."}
+        </div>
+      ) : (
+        <div ref={containerRef} className="map-canvas" />
+      )}
+      {missing || rejected ? null : (
+        <div className="map-controls">
+          <div className="seg" role="group" aria-label="Map style">
+            <button type="button" aria-pressed={!satellite} onClick={() => setSatellite(false)}>
+              Map
+            </button>
+            <button type="button" aria-pressed={satellite} onClick={() => setSatellite(true)}>
+              Satellite
+            </button>
+          </div>
+          <button type="button" className="home-button" onClick={goHome}>
+            South Bay
           </button>
         </div>
-        <button type="button" className="home-button" onClick={goHome}>
-          South Bay
-        </button>
-      </div>
-      {hint ? <p className="map-hint">{hint}</p> : null}
+      )}
+      {hint && !missing && !rejected ? <p className="map-hint">{hint}</p> : null}
     </div>
   );
 }

@@ -162,7 +162,7 @@ async function send(url: string, method: string, body?: unknown): Promise<Listin
   return data.listing;
 }
 
-export function Dashboard() {
+export function Dashboard({ mapboxToken }: { mapboxToken: string }) {
   const [listings, setListings] = useState<Listing[]>([]);
   const [mediaCounts, setMediaCounts] = useState<Record<string, MediaCount>>({});
   const [storage, setStorage] = useState<"d1" | "local" | null>(null);
@@ -730,6 +730,7 @@ export function Dashboard() {
       />
       <div className={`map-shell${mapTall ? " is-tall" : ""}`}>
         <MapView
+          accessToken={mapboxToken}
           pins={pins}
           flyTo={flyTo}
           hint={hint}

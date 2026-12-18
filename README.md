@@ -4,7 +4,7 @@ A family map for houses you're looking at, from Santa Monica through Redondo Bea
 
 A full `zillow.com/homedetails/…` link fills the address, drops the pin, and saves the link. Zillow blocks other sites from reading the listing page, so price, size, and the elementary, middle, and high school scores stay for you to type.
 
-The street map is [OpenFreeMap](https://openfreemap.org/) (a Mapbox-style vector map, no API key). Satellite is Esri World Imagery. Neither needs a Google or Mapbox bill.
+The map is [Mapbox](https://www.mapbox.com/) streets, with a satellite view on the same control. It needs a public Mapbox token (`pk.…`) in `MAPBOX_TOKEN`. The browser has to see that token, so use a public token, not a secret `sk.` token. Restrict it by URL in the Mapbox dashboard if you want.
 
 ## Run it locally
 
@@ -18,13 +18,12 @@ Houses are stored in `.data/shortlist.sqlite` on this computer. That folder is n
 ## Deploy on Vercel
 
 1. Import this repo in Vercel. The framework is Next.js.
-2. In the project settings, add these environment variables for Production and Preview:
+2. In the project settings, add these environment variables for Production, Preview, and Development:
+   - `MAPBOX_TOKEN` = a public Mapbox token (`pk.…`) from [Mapbox access tokens](https://account.mapbox.com/access-tokens/)
    - `CLOUDFLARE_ACCOUNT_ID` = `953a2599c484c0cee3e476799b42ef91`
    - `CLOUDFLARE_D1_DATABASE_ID` = `0b6bdebb-498b-4bdc-9323-c2fbb8b45c8b`
    - `CLOUDFLARE_API_TOKEN` = a Cloudflare API token with **Account / D1 / Edit**, created at [API Tokens](https://dash.cloudflare.com/profile/api-tokens)
-3. Deploy. The build applies `migrations/` when those three variables are set.
+3. Deploy. The build applies `migrations/` when the Cloudflare variables are set. Changing `MAPBOX_TOKEN` needs a new deploy before the map picks it up.
 4. Under Settings → Deployment Protection, turn on a password and share it with the family so the list isn't public.
 
-Until the token is set, the map still opens on the South Bay, but houses are not saved on Vercel. Do not commit the token.
-
-No Mapbox token is required. To switch the street style later, change `STREET_STYLE` in `src/lib/map-style.ts`.
+Until the Cloudflare token is set, houses are not saved on Vercel. Until `MAPBOX_TOKEN` is set, the map pane asks for it. For a local map, put `MAPBOX_TOKEN` in `.env.local` (that file is not committed). Do not commit any token.

@@ -602,7 +602,7 @@ button:disabled { opacity: 0.55; cursor: wait; }
 }
 
 .map-pane .map-canvas,
-.map-pane .maplibregl-map,
+.map-pane .mapboxgl-map,
 .map-fallback {
   position: absolute;
   inset: 0;
@@ -613,6 +613,8 @@ button:disabled { opacity: 0.55; cursor: wait; }
 .map-fallback {
   display: grid;
   place-items: center;
+  padding: 24px;
+  text-align: center;
   background:
     linear-gradient(180deg, rgba(255, 253, 249, 0.2), rgba(255, 253, 249, 0.45)),
     #d5e3dc;
@@ -755,14 +757,14 @@ button.pin[data-status="pending"] { --pin: var(--pending); }
 button.pin[data-status="dismissed"] { --pin: var(--dismissed); opacity: 0.72; }
 button.pin[data-status="draft"] { --pin: var(--lagoon); }
 
-.maplibregl-ctrl-group {
+.mapboxgl-ctrl-group {
   border: 0 !important;
   border-radius: 12px !important;
   overflow: hidden;
   box-shadow: var(--shadow) !important;
 }
 
-.maplibregl-ctrl-attrib {
+.mapboxgl-ctrl-attrib {
   font-size: 11px;
   background: rgba(255, 253, 249, 0.86) !important;
 }

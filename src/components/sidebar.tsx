@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { HouseMedia } from "@/components/house-media";
+import { formatMediaCount, type MediaCount } from "@/lib/media-kinds";
 import {
   STATUSES,
   formatFacts,
@@ -70,6 +72,8 @@ type SidebarProps = {
   onSave: () => void;
   onCancel: () => void;
   onDelete: (id: string) => void;
+  mediaCounts: Record<string, MediaCount>;
+  onMediaCount: (listingId: string, count: MediaCount) => void;
 };
 
 function houseCount(count: number): string {
@@ -138,6 +142,8 @@ export function Sidebar({
   onSave,
   onCancel,
   onDelete,
+  mediaCounts,
+  onMediaCount,
 }: SidebarProps) {
   const searchRef = useRef<HTMLInputElement>(null);
   const counts = Object.fromEntries(STATUSES.map((status) => [status.id, 0])) as Record<Status, number>;
@@ -240,6 +246,7 @@ export function Sidebar({
             onSave={onSave}
             onCancel={onCancel}
             onDelete={onDelete}
+            onMediaCount={onMediaCount}
           />
         ) : selected ? (
           <HouseDetail
@@ -250,6 +257,7 @@ export function Sidebar({
             onEdit={onEdit}
             onStatus={onStatus}
             onDelete={() => onDelete(selected.id)}
+            onMediaCount={onMediaCount}
           />
         ) : (
           <HouseList
@@ -265,6 +273,7 @@ export function Sidebar({
               if (!window.matchMedia("(max-width: 800px)").matches) searchRef.current?.focus();
             }}
             onSelect={onSelect}
+            mediaCounts={mediaCounts}
           />
         )}
       </div>
@@ -282,6 +291,7 @@ function HouseList({
   onToggleStatus,
   onAdd,
   onSelect,
+  mediaCounts,
 }: {
   listings: Listing[];
   visible: Listing[];
@@ -292,6 +302,7 @@ function HouseList({
   onToggleStatus: (status: Status) => void;
   onAdd: () => void;
   onSelect: (id: string) => void;
+  mediaCounts: Record<string, MediaCount>;
 }) {
   const heading =
     hidden.length === 0 ? houseCount(listings.length) : `${visible.length} of ${listings.length} shown`;
@@ -340,6 +351,9 @@ function HouseList({
                 <span className="found">Found {formatFoundOn(listing.foundOn)}</span>
                 {facts ? <span className="meta">{facts}</span> : null}
                 {schools ? <span className="meta">{schools}</span> : null}
+                {formatMediaCount(mediaCounts[listing.id]) ? (
+                  <span className="meta">{formatMediaCount(mediaCounts[listing.id])}</span>
+                ) : null}
               </span>
             </button>
           );
@@ -361,6 +375,7 @@ function HouseDetail({
   onEdit,
   onStatus,
   onDelete,
+  onMediaCount,
 }: {
   listing: Listing;
   banner: string;
@@ -369,6 +384,7 @@ function HouseDetail({
   onEdit: () => void;
   onStatus: (status: Status) => void;
   onDelete: () => void;
+  onMediaCount: (listingId: string, count: MediaCount) => void;
 }) {
   const href = safeHref(listing.listingUrl);
   const facts = [listing.beds != null ? `${listing.beds} bd` : "", listing.baths != null ? `${listing.baths} ba` : "", listing.sqft != null ? `${listing.sqft.toLocaleString("en-US")} sf` : ""]
@@ -394,6 +410,7 @@ function HouseDetail({
       <StatusChips pressed={(status) => status === listing.status} onToggle={onStatus} />
       <p className="hint">{statusHint(listing.status)}</p>
       {listing.notes ? <p className="notes">{listing.notes}</p> : null}
+      <HouseMedia listingId={listing.id} onCount={(count) => onMediaCount(listing.id, count)} />
       {href ? (
         <a href={href} target="_blank" rel="noreferrer">
           Open listing
@@ -421,6 +438,7 @@ function HouseForm({
   onSave,
   onCancel,
   onDelete,
+  onMediaCount,
 }: {
   draft: Draft;
   banner: string;
@@ -430,6 +448,7 @@ function HouseForm({
   onSave: () => void;
   onCancel: () => void;
   onDelete: (id: string) => void;
+  onMediaCount: (listingId: string, count: MediaCount) => void;
 }) {
   const addressRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -573,6 +592,11 @@ function HouseForm({
           placeholder="Big yard, needs a new roof, open house Sunday."
         />
       </label>
+      {draft.id ? (
+        <HouseMedia listingId={draft.id} onCount={(count) => onMediaCount(draft.id!, count)} />
+      ) : (
+        <p className="hint">Save the house first, then you can add photos and videos.</p>
+      )}
       {draft.latitude == null ? (
         <p className="hint">Click the map, or pick a search result, to drop the pin.</p>
       ) : (

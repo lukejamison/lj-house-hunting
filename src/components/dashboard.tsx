@@ -14,6 +14,7 @@ import {
 import type { MapPin } from "@/components/map-view";
 import { isZillowListingUrl } from "@/lib/zillow-link";
 import { Sidebar, type Draft } from "@/components/sidebar";
+import type { MediaCount } from "@/lib/media-kinds";
 
 const MapView = dynamic(() => import("@/components/map-view"), {
   ssr: false,
@@ -163,6 +164,7 @@ async function send(url: string, method: string, body?: unknown): Promise<Listin
 
 export function Dashboard() {
   const [listings, setListings] = useState<Listing[]>([]);
+  const [mediaCounts, setMediaCounts] = useState<Record<string, MediaCount>>({});
   const [storage, setStorage] = useState<"d1" | "local" | null>(null);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error" | "unconfigured">("loading");
   const [loadError, setLoadError] = useState("");
@@ -193,6 +195,7 @@ export function Dashboard() {
       const data = (await response.json().catch(() => ({}))) as {
         error?: unknown;
         listings?: Listing[];
+        mediaCounts?: Record<string, MediaCount>;
         storage?: string;
       };
       if (response.status === 503) {
@@ -210,6 +213,7 @@ export function Dashboard() {
         throw new Error(typeof data.error === "string" ? data.error : "Couldn't load houses.");
       }
       setListings(data.listings ?? []);
+      setMediaCounts(data.mediaCounts ?? {});
       setStorage(data.storage === "d1" ? "d1" : "local");
       setLoadState("ready");
       setLoadError("");
@@ -719,6 +723,10 @@ export function Dashboard() {
         onSave={() => void onSave()}
         onCancel={onCancel}
         onDelete={(id) => void onDelete(id)}
+        mediaCounts={mediaCounts}
+        onMediaCount={(listingId, count) =>
+          setMediaCounts((current) => ({ ...current, [listingId]: count }))
+        }
       />
       <div className={`map-shell${mapTall ? " is-tall" : ""}`}>
         <MapView

@@ -402,6 +402,114 @@ button:disabled { opacity: 0.55; cursor: wait; }
   line-height: 1.45;
 }
 
+.media-block {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.media-block h3 {
+  margin: 4px 0 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.file-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.file-button input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.media-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  width: 100%;
+}
+
+.media-card {
+  margin: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.media-card img,
+.media-card video {
+  display: block;
+  width: 100%;
+  border-radius: 12px;
+  background: #e7eee9;
+}
+
+.media-card img,
+.media-fallback {
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+.media-fallback {
+  display: grid;
+  place-items: center;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  color: var(--lagoon);
+  font-weight: 700;
+}
+
+.media-card video {
+  aspect-ratio: 16 / 9;
+  background: #1c2422;
+}
+
+.media-card.is-video { grid-column: 1 / -1; }
+
+.media-card figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.media-card figcaption span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.media-card figcaption button {
+  flex: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: #8d3d49;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+
 .form { display: flex; flex-direction: column; gap: 12px; }
 
 .form h2 {

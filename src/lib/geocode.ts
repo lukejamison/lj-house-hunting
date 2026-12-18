@@ -1,4 +1,5 @@
 import type { GeocodeHit } from "@/lib/houses";
+import { parcelUnder, searchParcels } from "@/lib/parcels";
 
 const ENDPOINT = "https://nominatim.openstreetmap.org";
 
@@ -166,6 +167,12 @@ export async function searchAddresses(query: string): Promise<GeocodeHit[]> {
   if (cached) return cached;
 
   if (/\d/.test(q)) {
+    try {
+      const parcels = await searchParcels(q);
+      if (parcels.length > 0) return remember(cacheKey, parcels);
+    } catch {
+      // The county lot map is optional. A street match still drops a pin.
+    }
     const houses = await searchCensus(q);
     if (houses.length > 0) return remember(cacheKey, houses);
   }
@@ -174,6 +181,22 @@ export async function searchAddresses(query: string): Promise<GeocodeHit[]> {
 }
 
 export async function reverseAddress(latitude: number, longitude: number): Promise<GeocodeHit | null> {
+  try {
+    const parcel = await parcelUnder(latitude, longitude);
+    if (parcel) {
+      return {
+        label: [parcel.address, parcel.place].filter(Boolean).join(", "),
+        address: parcel.address,
+        place: parcel.place,
+        latitude,
+        longitude,
+        parcel: parcel.geometry,
+      };
+    }
+  } catch {
+    // Fall through to the street address.
+  }
+
   const url = new URL("/reverse", ENDPOINT);
   url.searchParams.set("format", "jsonv2");
   url.searchParams.set("addressdetails", "1");

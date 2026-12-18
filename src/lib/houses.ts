@@ -1,3 +1,5 @@
+import type { ParcelGeometry } from "@/lib/parcel-geometry";
+
 export const STATUSES = [
   {
     id: "not_viewed",
@@ -47,6 +49,8 @@ export type Listing = {
   listingUrl: string;
   photoUrl: string;
   notes: string;
+  parcel: ParcelGeometry | null;
+  parcelChecked: boolean;
 };
 
 export type GeocodeHit = {
@@ -55,6 +59,7 @@ export type GeocodeHit = {
   place: string;
   latitude: number;
   longitude: number;
+  parcel?: ParcelGeometry;
 };
 
 export function isStatus(value: string): value is Status {

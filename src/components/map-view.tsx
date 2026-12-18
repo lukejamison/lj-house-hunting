@@ -4,7 +4,15 @@ import { useEffect, useRef, useState } from "react";
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 import type { Status } from "@/lib/houses";
+import type { ParcelGeometry } from "@/lib/parcel-geometry";
 import { SATELLITE_STYLE, SOUTH_BAY_BOUNDS, SOUTH_BAY_PADDING, STREET_STYLE } from "@/lib/map-style";
+
+export type ParcelOutline = {
+  id: string;
+  geometry: ParcelGeometry;
+  selected: boolean;
+  dismissed: boolean;
+};
 
 export type MapPin = {
   id: string;
@@ -30,6 +38,7 @@ type FlyTarget = {
 type MapViewProps = {
   accessToken: string;
   pins: MapPin[];
+  outlines: ParcelOutline[];
   flyTo: FlyTarget | null;
   hint: string | null;
   onSelect: (id: string) => void;
@@ -37,7 +46,7 @@ type MapViewProps = {
   onMove: (id: string, latitude: number, longitude: number) => void;
 };
 
-export default function MapView({ accessToken, pins, flyTo, hint, onSelect, onDrop, onMove }: MapViewProps) {
+export default function MapView({ accessToken, pins, outlines, flyTo, hint, onSelect, onDrop, onMove }: MapViewProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<mapboxgl.Map | null>(null);
   const markersRef = useRef<mapboxgl.Marker[]>([]);
@@ -177,6 +186,51 @@ export default function MapView({ accessToken, pins, flyTo, hint, onSelect, onDr
       return marker;
     });
   }, [pins, ready, styleEpoch]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !ready) return;
+    const data = {
+      type: "FeatureCollection" as const,
+      features: outlines.map((outline) => ({
+        type: "Feature" as const,
+        id: outline.id,
+        properties: {
+          selected: outline.selected ? 1 : 0,
+          dismissed: outline.dismissed ? 1 : 0,
+        },
+        geometry: outline.geometry,
+      })),
+    };
+    try {
+      if (!map.getSource("parcels")) {
+        map.addSource("parcels", { type: "geojson", data });
+        map.addLayer({
+          id: "parcel-fill",
+          type: "fill",
+          source: "parcels",
+          paint: {
+            "fill-color": ["case", ["==", ["get", "dismissed"], 1], "#8d5d66", "#0e6b66"],
+            "fill-opacity": ["case", ["==", ["get", "selected"], 1], 0.22, 0.1],
+          },
+        });
+        map.addLayer({
+          id: "parcel-line",
+          type: "line",
+          source: "parcels",
+          paint: {
+            "line-color": ["case", ["==", ["get", "dismissed"], 1], "#8d5d66", "#0a524e"],
+            "line-width": ["case", ["==", ["get", "selected"], 1], 3, 2],
+          },
+        });
+        return;
+      }
+      const source = map.getSource("parcels");
+      if (source?.type === "geojson") source.setData(data);
+    } catch {
+      // A style change removes the source. The next style load draws it again.
+    }
+  }, [outlines, ready, styleEpoch]);
 
   useEffect(() => {
     const map = mapRef.current;

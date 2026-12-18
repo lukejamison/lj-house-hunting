@@ -46,6 +46,7 @@ export async function POST(request: Request) {
       longitude: hit.longitude,
       listingUrl: parsed.listingUrl,
       photoUrl,
+      parcel: hit.parcel ?? null,
     });
   } catch (error) {
     if (error instanceof ZillowLinkError) return json({ error: error.message }, 400);

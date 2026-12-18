@@ -11,7 +11,8 @@ import {
   type Listing,
   type Status,
 } from "@/lib/houses";
-import type { MapPin } from "@/components/map-view";
+import type { MapPin, ParcelOutline } from "@/components/map-view";
+import { parcelGeometry, type ParcelGeometry } from "@/lib/parcel-geometry";
 import { isZillowListingUrl } from "@/lib/zillow-link";
 import { Sidebar, type Draft } from "@/components/sidebar";
 import type { MediaCount } from "@/lib/media-kinds";
@@ -185,6 +186,7 @@ export function Dashboard({ mapboxToken }: { mapboxToken: string }) {
   const [placing, setPlacing] = useState(false);
   const [mapTall, setMapTall] = useState(false);
   const [flyTo, setFlyTo] = useState<FlyTarget | null>(null);
+  const [draftParcel, setDraftParcel] = useState<ParcelGeometry | null>(null);
   const lookupToken = useRef(0);
   const draftRef = useRef(draft);
   const photoAttempted = useRef(new Set<string>());
@@ -357,6 +359,26 @@ export function Dashboard({ mapboxToken }: { mapboxToken: string }) {
     });
   }, []);
 
+  useEffect(() => {
+    if (loadState !== "ready") return;
+    let stop = false;
+    void (async () => {
+      for (let round = 0; round < 8 && !stop; round += 1) {
+        const response = await fetch("/api/parcels", { method: "POST" });
+        const data = (await response.json().catch(() => ({}))) as {
+          listings?: Listing[];
+          remaining?: number;
+        };
+        if (stop || !response.ok) return;
+        for (const listing of data.listings ?? []) upsert(listing);
+        if (!data.remaining) return;
+      }
+    })();
+    return () => {
+      stop = true;
+    };
+  }, [loadState, upsert]);
+
   const lookup = useCallback(async (latitude: number, longitude: number) => {
     const token = ++lookupToken.current;
     setLookingUp(true);
@@ -366,6 +388,7 @@ export function Dashboard({ mapboxToken }: { mapboxToken: string }) {
       if (token !== lookupToken.current) return;
       const hit = data.result;
       if (!hit) return;
+      setDraftParcel(hit.parcel ?? null);
       setDraft((current) => {
         if (!current || current.addressTouched) return current;
         return { ...current, address: hit.address, place: hit.place || current.place };
@@ -399,6 +422,7 @@ export function Dashboard({ mapboxToken }: { mapboxToken: string }) {
       if (!actions.current.requestLeave()) return;
       const id = draftRef.current.id;
       setDraft(null);
+      setDraftParcel(null);
       setBanner("");
       setSelectedId(id);
     }
@@ -451,6 +475,26 @@ export function Dashboard({ mapboxToken }: { mapboxToken: string }) {
     return items;
   }, [listings, hidden, selectedId, draft, votes]);
 
+  const outlines = useMemo<ParcelOutline[]>(() => {
+    const items: ParcelOutline[] = listings
+      .filter((listing) => listing.parcel && listing.id !== draft?.id && (!hidden.includes(listing.status) || listing.id === selectedId))
+      .map((listing) => ({
+        id: listing.id,
+        geometry: listing.parcel!,
+        selected: listing.id === selectedId && !draft,
+        dismissed: listing.status === "dismissed",
+      }));
+    if (draftParcel && (draft || placing)) {
+      items.push({
+        id: "draft",
+        geometry: draftParcel,
+        selected: true,
+        dismissed: draft?.status === "dismissed",
+      });
+    }
+    return items;
+  }, [listings, hidden, selectedId, draft, draftParcel, placing]);
+
   const hint = draft
     ? null
     : placing
@@ -483,6 +527,7 @@ export function Dashboard({ mapboxToken }: { mapboxToken: string }) {
         longitude?: number;
         listingUrl?: string;
         photoUrl?: string;
+        parcel?: unknown;
       };
       if (
         !response.ok ||
@@ -499,23 +544,25 @@ export function Dashboard({ mapboxToken }: { mapboxToken: string }) {
       setSearchError("");
       setSelectedId(null);
       setPlacing(false);
-      setDraft(
-        blankDraft({
-          address: data.address,
-          place: typeof data.place === "string" ? data.place : "",
-          latitude: data.latitude,
-          longitude: data.longitude,
-          touched: true,
-          listingUrl: data.listingUrl,
-          photoUrl: typeof data.photoUrl === "string" ? data.photoUrl : "",
-        }),
-      );
+    const importedParcel = parcelGeometry(data.parcel);
+    setDraftParcel(importedParcel);
+    setDraft(
+      blankDraft({
+        address: data.address,
+        place: typeof data.place === "string" ? data.place : "",
+        latitude: data.latitude,
+        longitude: data.longitude,
+        touched: true,
+        listingUrl: data.listingUrl,
+        photoUrl: typeof data.photoUrl === "string" ? data.photoUrl : "",
+      }),
+    );
       setBanner(
         typeof data.photoUrl === "string" && data.photoUrl
           ? "Address, pin, and listing photo are filled in. Add the price and the school scores from the Zillow page, then save."
           : "Address and pin are filled in. Add the price and the school scores from the Zillow page, then save.",
       );
-      fly(data.longitude, data.latitude, 16);
+      fly(data.longitude, data.latitude, importedParcel ? 17 : 16);
     } catch (error) {
       setZillowError(error instanceof Error ? error.message : "Couldn't read that link.");
     } finally {
@@ -526,6 +573,7 @@ export function Dashboard({ mapboxToken }: { mapboxToken: string }) {
   function onAdd() {
     if (!requestLeave()) return;
     setDraft(null);
+    setDraftParcel(null);
     setSelectedId(null);
     setBanner("");
     setPlacing(true);
@@ -539,6 +587,7 @@ export function Dashboard({ mapboxToken }: { mapboxToken: string }) {
     setSelectedId(null);
     setPlacing(false);
     setBanner("");
+    setDraftParcel(hit.parcel ?? null);
     setDraft(
       blankDraft({
         address: hit.address,
@@ -548,7 +597,7 @@ export function Dashboard({ mapboxToken }: { mapboxToken: string }) {
         touched: true,
       }),
     );
-    fly(hit.longitude, hit.latitude, 16);
+    fly(hit.longitude, hit.latitude, hit.parcel ? 17 : 16);
   }
 
   function onSelect(id: string) {
@@ -556,6 +605,7 @@ export function Dashboard({ mapboxToken }: { mapboxToken: string }) {
     const listing = listings.find((item) => item.id === id);
     if (!listing) return;
     setDraft(null);
+    setDraftParcel(null);
     setPlacing(false);
     setBanner("");
     setSelectedId(id);
@@ -569,10 +619,11 @@ export function Dashboard({ mapboxToken }: { mapboxToken: string }) {
     setBanner("");
     if (draftRef.current) {
       setDraft({ ...draftRef.current, latitude, longitude });
-      if (!draftRef.current.addressTouched) void lookup(latitude, longitude);
+      void lookup(latitude, longitude);
       return;
     }
     setSelectedId(null);
+    setDraftParcel(null);
     setDraft(blankDraft({ latitude, longitude }));
     void lookup(latitude, longitude);
   }
@@ -580,7 +631,7 @@ export function Dashboard({ mapboxToken }: { mapboxToken: string }) {
   function onMove(id: string, latitude: number, longitude: number) {
     if (id === "draft") {
       setDraft((current) => (current ? { ...current, latitude, longitude } : current));
-      if (!draftRef.current?.addressTouched) void lookup(latitude, longitude);
+      void lookup(latitude, longitude);
       return;
     }
     void moveSaved(id, latitude, longitude);
@@ -646,6 +697,7 @@ export function Dashboard({ mapboxToken }: { mapboxToken: string }) {
       }
       upsert(listing);
       setDraft(null);
+      setDraftParcel(null);
       setSelectedId(listing.id);
       setPlacing(false);
     } catch (error) {
@@ -659,6 +711,7 @@ export function Dashboard({ mapboxToken }: { mapboxToken: string }) {
     if (!requestLeave()) return;
     const id = draftRef.current?.id ?? null;
     setDraft(null);
+    setDraftParcel(null);
     setBanner("");
     setSelectedId(id);
     setPlacing(false);
@@ -680,6 +733,7 @@ export function Dashboard({ mapboxToken }: { mapboxToken: string }) {
         return next;
       });
       setDraft(null);
+      setDraftParcel(null);
       setSelectedId(null);
       setBanner("");
     } catch (error) {
@@ -731,6 +785,7 @@ export function Dashboard({ mapboxToken }: { mapboxToken: string }) {
         onEdit={() => {
           if (!selected) return;
           setDraft(draftFromListing(selected));
+          setDraftParcel(selected.parcel);
           setBanner("");
         }}
         onStatus={(status) => void onStatus(status)}
@@ -751,6 +806,7 @@ export function Dashboard({ mapboxToken }: { mapboxToken: string }) {
         <MapView
           accessToken={mapboxToken}
           pins={pins}
+          outlines={outlines}
           flyTo={flyTo}
           hint={hint}
           onSelect={onSelect}

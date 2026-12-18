@@ -1,7 +1,7 @@
 import { isStatus, type Listing, type Status } from "@/lib/houses";
 import { normalizeListingPhoto } from "@/lib/zillow-photo";
 
-export type ListingInput = Omit<Listing, "id">;
+export type ListingInput = Omit<Listing, "id" | "parcel" | "parcelChecked">;
 
 type Fail = { ok: false; error: string };
 type Ok<T> = { ok: true; value: T };

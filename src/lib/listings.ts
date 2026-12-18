@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { sql } from "@/lib/db";
 import { isStatus, type Listing } from "@/lib/houses";
 import { type ListingInput } from "@/lib/listing-input";
+import { parcelForAddress, parcelUnder } from "@/lib/parcels";
+import { parseParcel, pointInParcel, type ParcelGeometry } from "@/lib/parcel-geometry";
 
 const ID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -24,7 +26,8 @@ const LISTING_FIELDS = `
   school_high,
   listing_url,
   photo_url,
-  notes
+  notes,
+  parcel_geojson
 `;
 
 type ListingRow = {
@@ -46,6 +49,7 @@ type ListingRow = {
   listing_url: string;
   photo_url: string | null;
   notes: string;
+  parcel_geojson?: string | null;
 };
 
 function optionalNumber(value: number | string | null): number | null {
@@ -82,7 +86,35 @@ function toListing(row: ListingRow): Listing {
     listingUrl: row.listing_url ?? "",
     photoUrl: row.photo_url ?? "",
     notes: row.notes ?? "",
+    parcel: parseParcel(row.parcel_geojson),
+    parcelChecked: (row.parcel_geojson ?? "") !== "",
   };
+}
+
+async function alignParcel(listing: Listing, snapToAddress: boolean): Promise<Listing> {
+  let latitude = listing.latitude;
+  let longitude = listing.longitude;
+  let geometry: ParcelGeometry | null = null;
+  if (snapToAddress) {
+    const matched = await parcelForAddress(listing.address, listing.place);
+    if (matched) {
+      geometry = matched.geometry;
+      if (!pointInParcel(latitude, longitude, matched.geometry)) {
+        latitude = matched.latitude;
+        longitude = matched.longitude;
+      }
+    }
+  } else {
+    geometry = (await parcelUnder(latitude, longitude))?.geometry ?? null;
+  }
+  const rows = await sql<ListingRow>(
+    `update listings
+     set latitude = ?, longitude = ?, parcel_geojson = ?, updated_at = datetime('now')
+     where id = ?
+     returning ${LISTING_FIELDS}`,
+    [latitude, longitude, geometry ? JSON.stringify(geometry) : "none", listing.id],
+  );
+  return rows[0] ? toListing(rows[0]) : listing;
 }
 
 export function isListingId(value: string): boolean {
@@ -135,7 +167,12 @@ export async function createListing(input: ListingInput): Promise<Listing> {
       input.notes,
     ],
   );
-  return toListing(rows[0]);
+  const created = toListing(rows[0]);
+  try {
+    return await alignParcel(created, true);
+  } catch {
+    return created;
+  }
 }
 
 export async function updateListing(
@@ -143,6 +180,8 @@ export async function updateListing(
   patch: Partial<ListingInput>,
 ): Promise<Listing | null> {
   if (!isListingId(id)) return null;
+  const before = await getListing(id);
+  if (!before) return null;
 
   const sets: string[] = [];
   const params: unknown[] = [];
@@ -178,7 +217,43 @@ export async function updateListing(
     `update listings set ${sets.join(", ")} where id = ? returning ${LISTING_FIELDS}`,
     params,
   );
-  return rows[0] ? toListing(rows[0]) : null;
+  const updated = rows[0] ? toListing(rows[0]) : null;
+  if (!updated) return null;
+  const addressChanged =
+    (patch.address !== undefined && patch.address !== before.address) ||
+    (patch.place !== undefined && patch.place !== before.place);
+  const moved =
+    patch.latitude !== undefined &&
+    patch.longitude !== undefined &&
+    (patch.latitude !== before.latitude || patch.longitude !== before.longitude);
+  if (!addressChanged && !moved) return updated;
+  try {
+    return await alignParcel(updated, addressChanged);
+  } catch {
+    return updated;
+  }
+}
+
+export async function listingsMissingParcels(limit: number): Promise<Listing[]> {
+  const rows = await sql<ListingRow>(
+    `select ${LISTING_FIELDS}
+     from listings
+     where parcel_geojson = ''
+     order by found_on desc, address asc
+     limit ?`,
+    [limit],
+  );
+  return rows.map(toListing);
+}
+
+export async function rememberParcel(id: string): Promise<Listing | null> {
+  const listing = await getListing(id);
+  if (!listing || listing.parcelChecked) return listing;
+  try {
+    return await alignParcel(listing, true);
+  } catch {
+    return listing;
+  }
 }
 
 export async function deleteListing(id: string): Promise<boolean> {

@@ -14,21 +14,6 @@ export const SOUTH_BAY_BOUNDS: [[number, number], [number, number]] = [
 
 export const SOUTH_BAY_PADDING = { top: 76, bottom: 72, left: 28, right: 56 };
 
-// A close aerial of the lot, from the same Esri imagery as the satellite map.
-// Zillow does not let other sites read the listing photo.
-export function aerialPreviewUrl(latitude: number, longitude: number): string {
-  const span = 0.00028;
-  const params = new URLSearchParams({
-    bbox: `${longitude - span},${latitude - span},${longitude + span},${latitude + span}`,
-    bboxSR: "4326",
-    imageSR: "4326",
-    size: "192,192",
-    format: "jpg",
-    f: "image",
-  });
-  return `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?${params}`;
-}
-
 export const SATELLITE_STYLE: StyleSpecification = {
   version: 8,
   sources: {

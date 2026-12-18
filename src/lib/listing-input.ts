@@ -1,4 +1,5 @@
 import { isStatus, type Listing, type Status } from "@/lib/houses";
+import { normalizeListingPhoto } from "@/lib/zillow-photo";
 
 export type ListingInput = Omit<Listing, "id">;
 
@@ -96,6 +97,15 @@ function readDecimal(value: unknown, label: string, max: number): number | null 
   return Math.round(numeric * 10) / 10;
 }
 
+function readPhoto(value: unknown): string | Fail {
+  if (value == null || value === "") return "";
+  if (typeof value !== "string") return fail("The listing photo should be a link.");
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+  if (trimmed.length > 500) return fail("The listing photo link is too long.");
+  return normalizeListingPhoto(trimmed);
+}
+
 function readUrl(value: unknown): string | Fail {
   if (value == null || value === "") return "";
   if (typeof value !== "string") return fail("The listing link should be text.");
@@ -166,6 +176,9 @@ export function parseListingInput(body: unknown): Ok<ListingInput> | Fail {
   const listingUrl = readUrl(raw.listingUrl);
   if (isFail(listingUrl)) return listingUrl;
 
+  const photoUrl = readPhoto(raw.photoUrl);
+  if (isFail(photoUrl)) return photoUrl;
+
   const notes = raw.notes == null || raw.notes === "" ? "" : readText(raw.notes, 4000, "Notes");
   if (isFail(notes)) return notes;
 
@@ -187,6 +200,7 @@ export function parseListingInput(body: unknown): Ok<ListingInput> | Fail {
       schoolMiddle,
       schoolHigh,
       listingUrl,
+      photoUrl,
       notes,
     },
   };
@@ -276,6 +290,11 @@ export function parseListingPatch(body: unknown): Ok<Partial<ListingInput>> | Fa
     const listingUrl = readUrl(raw.listingUrl);
     if (isFail(listingUrl)) return listingUrl;
     value.listingUrl = listingUrl;
+  }
+  if ("photoUrl" in raw) {
+    const photoUrl = readPhoto(raw.photoUrl);
+    if (isFail(photoUrl)) return photoUrl;
+    value.photoUrl = photoUrl;
   }
   if ("notes" in raw) {
     const notes = readText(raw.notes ?? "", 4000, "Notes");

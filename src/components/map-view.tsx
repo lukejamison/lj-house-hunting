@@ -12,6 +12,8 @@ export type MapPin = {
   longitude: number;
   status: Status | "draft";
   label: string;
+  street: string;
+  priceLabel: string;
   selected: boolean;
   draggable: boolean;
   imageUrl?: string;
@@ -108,6 +110,10 @@ export default function MapView({ pins, flyTo, hint, onSelect, onDrop, onMove }:
       element.dataset.status = pin.status;
       element.title = pin.label;
       element.setAttribute("aria-label", pin.label);
+      element.style.zIndex = pin.selected ? "3" : "1";
+
+      const body = document.createElement("span");
+      body.className = "pin-body";
       if (pin.imageUrl) {
         const image = document.createElement("img");
         image.src = pin.imageUrl;
@@ -117,8 +123,25 @@ export default function MapView({ pins, flyTo, hint, onSelect, onDrop, onMove }:
           image.remove();
           element.classList.remove("has-photo");
         });
-        element.append(image);
+        body.append(image);
       }
+      const copy = document.createElement("span");
+      copy.className = "pin-copy";
+      const street = document.createElement("span");
+      street.className = "pin-street";
+      street.textContent = pin.street;
+      copy.append(street);
+      if (pin.priceLabel) {
+        const price = document.createElement("span");
+        price.className = "pin-price";
+        price.textContent = pin.priceLabel;
+        copy.append(price);
+      }
+      body.append(copy);
+      const tail = document.createElement("span");
+      tail.className = "pin-tail";
+      tail.setAttribute("aria-hidden", "true");
+      element.append(body, tail);
       element.addEventListener("click", (event) => {
         event.stopPropagation();
         if (pin.id !== "draft") callbacks.current.onSelect(pin.id);
@@ -126,7 +149,7 @@ export default function MapView({ pins, flyTo, hint, onSelect, onDrop, onMove }:
 
       const marker = new maplibregl.Marker({
         element,
-        anchor: "center",
+        anchor: "bottom",
         draggable: pin.draggable,
       })
         .setLngLat([pin.longitude, pin.latitude])
@@ -179,7 +202,6 @@ export default function MapView({ pins, flyTo, hint, onSelect, onDrop, onMove }:
         </button>
       </div>
       {hint ? <p className="map-hint">{hint}</p> : null}
-      {pins.some((pin) => pin.imageUrl) ? <p className="map-credit">Aerial pins © Esri</p> : null}
     </div>
   );
 }

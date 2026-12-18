@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { GeocodeError, searchAddresses } from "@/lib/geocode";
 import { ZillowLinkError, parseZillowLink } from "@/lib/zillow-link";
+import { firstListingPhoto } from "@/lib/zillow-photo";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,7 +26,10 @@ export async function POST(request: Request) {
 
   try {
     const parsed = parseZillowLink(url);
-    const hits = await searchAddresses(parsed.addressQuery);
+    const [hits, photoUrl] = await Promise.all([
+      searchAddresses(parsed.addressQuery),
+      firstListingPhoto(parsed.listingUrl),
+    ]);
     const hit = hits[0];
     if (!hit) {
       return json(
@@ -41,6 +45,7 @@ export async function POST(request: Request) {
       latitude: hit.latitude,
       longitude: hit.longitude,
       listingUrl: parsed.listingUrl,
+      photoUrl,
     });
   } catch (error) {
     if (error instanceof ZillowLinkError) return json({ error: error.message }, 400);

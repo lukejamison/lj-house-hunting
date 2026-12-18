@@ -45,6 +45,7 @@ export type Listing = {
   schoolMiddle: number | null;
   schoolHigh: number | null;
   listingUrl: string;
+  photoUrl: string;
   notes: string;
 };
 
@@ -87,6 +88,11 @@ export function formatFoundOn(iso: string): string {
     year: "numeric",
     timeZone: "UTC",
   });
+}
+
+export function streetLine(address: string): string {
+  const line = address.split(",")[0]?.trim() ?? "";
+  return line || address.trim();
 }
 
 export function formatPrice(price: number): string {

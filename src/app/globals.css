@@ -113,10 +113,34 @@ button { cursor: pointer; }
 .field input,
 .field textarea {
   width: 100%;
+  min-width: 0;
   border: 1px solid var(--line);
   background: white;
   border-radius: 12px;
   padding: 11px 12px;
+}
+
+.field input[type="date"] {
+  display: block;
+  appearance: none;
+  -webkit-appearance: none;
+  line-height: 1.25;
+}
+
+.field input[type="date"]::-webkit-datetime-edit,
+.field input[type="date"]::-webkit-datetime-edit-fields-wrapper {
+  padding: 0;
+  margin: 0;
+}
+
+.field input[type="date"]::-webkit-date-and-time-value {
+  text-align: left;
+  margin: 0;
+}
+
+.field input[type="date"]::-webkit-calendar-picker-indicator {
+  margin: 0 0 0 8px;
+  padding: 0;
 }
 
 .search-wrap input:focus,
@@ -411,10 +435,10 @@ button:disabled { opacity: 0.55; cursor: wait; }
 }
 
 .grid-2,
-.grid-3 { display: grid; gap: 10px; }
+.grid-3 { display: grid; gap: 10px; min-width: 0; }
 
-.grid-2 { grid-template-columns: 1fr 1fr; }
-.grid-3 { grid-template-columns: 1fr 1fr 1fr; }
+.grid-2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.grid-3 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); }
 
 .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 
@@ -452,8 +476,18 @@ button:disabled { opacity: 0.55; cursor: wait; }
 
 .storage-note { margin: 4px 0 0; }
 
+.map-shell {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.map-resize { display: none; }
+
 .map-pane {
   position: relative;
+  flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
@@ -532,75 +566,86 @@ button:disabled { opacity: 0.55; cursor: wait; }
 }
 
 button.pin {
-  width: 18px;
-  height: 18px;
+  width: 156px;
   padding: 0;
-  border-radius: 50%;
-  border: 2px solid #fffdf9;
-  box-shadow: 0 1px 4px rgba(28, 36, 48, 0.45);
+  border: 0;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  filter: drop-shadow(0 8px 16px rgba(28, 36, 48, 0.28));
+}
+
+button.pin .pin-body {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  background: #fffdf9;
+  border: 2px solid var(--pin, var(--lagoon));
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+button.pin img {
+  display: block;
+  width: 100%;
+  height: 84px;
+  object-fit: cover;
+  background: #d5e3dc;
+  pointer-events: none;
+}
+
+button.pin .pin-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  padding: 6px 8px 7px;
+}
+
+button.pin .pin-street {
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+button.pin .pin-price {
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+button.pin .pin-tail {
+  width: 12px;
+  height: 12px;
+  margin-top: -7px;
+  background: var(--pin, var(--lagoon));
+  transform: rotate(45deg);
 }
 
 button.pin.is-selected {
-  width: 26px;
-  height: 26px;
-  box-shadow:
-    0 0 0 5px color-mix(in srgb, var(--pin, var(--lagoon)) 35%, transparent),
-    0 2px 8px rgba(28, 36, 48, 0.35);
+  width: 176px;
+  z-index: 3;
 }
 
-button.pin[data-status="not_viewed"] { --pin: var(--not-viewed); background: var(--not-viewed); }
-button.pin[data-status="viewed"] { --pin: var(--viewed); background: var(--viewed); }
-button.pin[data-status="active"] { --pin: var(--active); background: var(--active); }
-button.pin[data-status="pending"] { --pin: var(--pending); background: var(--pending); }
-button.pin[data-status="dismissed"] { --pin: var(--dismissed); background: var(--dismissed); opacity: 0.55; }
-button.pin[data-status="draft"] {
-  --pin: var(--lagoon);
-  background: #fffdf9;
-  border-color: var(--lagoon);
-  box-shadow: 0 0 0 6px rgba(14, 107, 102, 0.28);
+button.pin.is-selected img { height: 96px; }
+
+button.pin.is-selected .pin-body {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--pin, var(--lagoon)) 32%, transparent);
 }
 
-button.pin.has-photo,
-button.pin.has-photo.is-selected {
-  width: 48px;
-  height: 48px;
-  border-radius: 14px;
-  border: 3px solid var(--pin, var(--lagoon));
-  background: #d5e3dc;
-  overflow: hidden;
-  padding: 0;
-}
-
-button.pin.has-photo.is-selected {
-  width: 58px;
-  height: 58px;
-  box-shadow:
-    0 0 0 5px color-mix(in srgb, var(--pin, var(--lagoon)) 35%, transparent),
-    0 2px 8px rgba(28, 36, 48, 0.35);
-}
-
-button.pin.has-photo img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  pointer-events: none;
-}
-
-.map-credit {
-  position: absolute;
-  z-index: 2;
-  left: 10px;
-  bottom: 6px;
-  margin: 0;
-  color: #243040;
-  background: rgba(255, 253, 249, 0.86);
-  border-radius: 6px;
-  padding: 1px 5px;
-  font-size: 10px;
-  line-height: 1.4;
-  pointer-events: none;
-}
+button.pin[data-status="not_viewed"] { --pin: var(--not-viewed); }
+button.pin[data-status="viewed"] { --pin: var(--viewed); }
+button.pin[data-status="active"] { --pin: var(--active); }
+button.pin[data-status="pending"] { --pin: var(--pending); }
+button.pin[data-status="dismissed"] { --pin: var(--dismissed); opacity: 0.72; }
+button.pin[data-status="draft"] { --pin: var(--lagoon); }
 
 .maplibregl-ctrl-group {
   border: 0 !important;
@@ -637,12 +682,37 @@ button.pin.has-photo img {
     overflow: hidden;
   }
 
-  .map-pane {
+  .map-shell {
     order: -1;
+    flex: none;
+  }
+
+  .map-pane {
     flex: none;
     height: clamp(150px, 30svh, 200px);
     min-height: 150px;
     touch-action: none;
+  }
+
+  .map-shell.is-tall .map-pane {
+    height: min(68svh, calc(100svh - 168px));
+  }
+
+  .grid-2 { grid-template-columns: minmax(0, 1fr); }
+
+  .map-resize {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 16px;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    background: #fffdf9;
+    color: var(--lagoon);
+    font-size: 16px;
+    font-weight: 700;
   }
 
   .map-controls {
@@ -714,6 +784,11 @@ button.pin.has-photo img {
     text-align: center;
     bottom: 10px;
   }
+
+  button.pin { width: 132px; }
+  button.pin img { height: 68px; }
+  button.pin.is-selected { width: 148px; }
+  button.pin.is-selected img { height: 76px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

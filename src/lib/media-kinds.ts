@@ -1,5 +1,5 @@
 export const PHOTO_BYTES = 15 * 1024 * 1024;
-export const VIDEO_BYTES = 100 * 1024 * 1024;
+export const VIDEO_BYTES = 2 * 1024 * 1024 * 1024;
 export const MEDIA_LIMIT = 20;
 
 const KINDS = {
@@ -80,8 +80,15 @@ export function limitFor(kind: MediaKind): number {
   return kind === "photo" ? PHOTO_BYTES : VIDEO_BYTES;
 }
 
+export function formatByteLimit(bytes: number): string {
+  const gigabytes = bytes / (1024 * 1024 * 1024);
+  if (gigabytes >= 1) return `${Number.isInteger(gigabytes) ? gigabytes : gigabytes.toFixed(1)} GB`;
+  return `${Math.round(bytes / (1024 * 1024))} MB`;
+}
+
 export function tooBigMessage(kind: MediaKind): string {
+  const limit = formatByteLimit(limitFor(kind));
   return kind === "photo"
-    ? "Photos need to be 15 MB or smaller."
-    : "Videos need to be 100 MB or smaller. Use an mp4 or mov.";
+    ? `Photos need to be ${limit} or smaller.`
+    : `Videos need to be ${limit} or smaller. Use an mp4 or mov.`;
 }

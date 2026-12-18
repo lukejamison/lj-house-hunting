@@ -22,7 +22,7 @@ export const STATUSES = [
   {
     id: "dismissed",
     label: "Dismissed",
-    hint: "Didn't work out.",
+    hint: "Out of the running. The photos stay blurred.",
   },
 ] as const;
 

@@ -14,6 +14,7 @@ export type MapPin = {
   label: string;
   street: string;
   priceLabel: string;
+  voteLabel?: string;
   selected: boolean;
   draggable: boolean;
   imageUrl?: string;
@@ -118,7 +119,7 @@ export default function MapView({ accessToken, pins, flyTo, hint, onSelect, onDr
       element.dataset.status = pin.status;
       element.title = pin.label;
       element.setAttribute("aria-label", pin.label);
-      element.style.zIndex = pin.selected ? "3" : "1";
+      element.style.zIndex = pin.selected ? "3" : pin.status === "dismissed" ? "0" : "1";
 
       const body = document.createElement("span");
       body.className = "pin-body";
@@ -144,6 +145,12 @@ export default function MapView({ accessToken, pins, flyTo, hint, onSelect, onDr
         price.className = "pin-price";
         price.textContent = pin.priceLabel;
         copy.append(price);
+      }
+      if (pin.voteLabel) {
+        const tally = document.createElement("span");
+        tally.className = "pin-votes";
+        tally.textContent = pin.voteLabel;
+        copy.append(tally);
       }
       body.append(copy);
       const tail = document.createElement("span");

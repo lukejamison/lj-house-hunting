@@ -114,10 +114,12 @@ export function HouseMedia({
   listingId,
   onCount,
   coverUrl,
+  dismissed = false,
 }: {
   listingId: string;
   onCount?: (count: MediaCount) => void;
   coverUrl?: string;
+  dismissed?: boolean;
 }) {
   const [media, setMedia] = useState<HouseMedia[]>([]);
   const [uploads, setUploads] = useState<UploadMode>("local");
@@ -259,21 +261,25 @@ export function HouseMedia({
     <section className="media-block">
       <h3>Photos and videos</h3>
       {shots.length > 0 ? (
-        <div className="media-gallery">
+        <div className={dismissed ? "media-gallery is-dismissed" : "media-gallery"}>
           {shots.map((item) => (
             <figure key={item.id} className={item.kind === "video" ? "media-card is-video" : "media-card"}>
               {item.kind === "video" ? (
-                <video src={item.url} controls playsInline preload="metadata" />
+                <span className="media-frame">
+                  <video src={item.url} controls playsInline preload="metadata" />
+                </span>
               ) : unpreviewable.includes(item.id) ? (
                 <a className="media-fallback" href={item.url} target="_blank" rel="noreferrer">
                   Open photo
                 </a>
               ) : (
-                <img
-                  src={item.url}
-                  alt={item.name || "House photo"}
-                  onError={() => setUnpreviewable((current) => current.includes(item.id) ? current : [...current, item.id])}
-                />
+                <span className="media-frame">
+                  <img
+                    src={item.url}
+                    alt={item.name || "House photo"}
+                    onError={() => setUnpreviewable((current) => current.includes(item.id) ? current : [...current, item.id])}
+                  />
+                </span>
               )}
               <figcaption>
                 <span>{item.name}</span>

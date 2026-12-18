@@ -405,8 +405,9 @@ button:disabled { opacity: 0.55; cursor: wait; }
 .media-block {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: stretch;
   gap: 8px;
+  width: 100%;
 }
 
 .media-block h3 {
@@ -429,10 +430,10 @@ button:disabled { opacity: 0.55; cursor: wait; }
   color: #8d3d49;
 }
 
-.media-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
+.media-gallery {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   width: 100%;
 }
 

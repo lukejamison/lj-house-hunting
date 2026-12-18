@@ -146,6 +146,15 @@ export function Sidebar({
   onMediaCount,
 }: SidebarProps) {
   const searchRef = useRef<HTMLInputElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const viewKey = draft?.id ?? selected?.id ?? "";
+  useEffect(() => {
+    const body = bodyRef.current;
+    if (!body) return;
+    body.scrollTop = 0;
+    const sidebar = body.closest(".sidebar");
+    if (sidebar instanceof HTMLElement) sidebar.scrollTop = 0;
+  }, [viewKey]);
   const counts = Object.fromEntries(STATUSES.map((status) => [status.id, 0])) as Record<Status, number>;
   for (const listing of listings) counts[listing.status] += 1;
 
@@ -216,7 +225,7 @@ export function Sidebar({
           </ul>
         ) : null}
       </div>
-      <div className="sidebar-body">
+      <div className="sidebar-body" ref={bodyRef}>
         {loadState === "loading" ? <p className="meta">Loading houses…</p> : null}
         {loadState === "error" ? (
           <div className="notice">
@@ -399,6 +408,11 @@ function HouseDetail({
       </button>
       <p className="panel-kicker">{listing.place || "South Bay"}</p>
       <h2>{listing.address}</h2>
+      <HouseMedia
+        listingId={listing.id}
+        coverUrl={listing.photoUrl}
+        onCount={(count) => onMediaCount(listing.id, count)}
+      />
       {banner ? <p className="banner">{banner}</p> : null}
       <p className="found">
         Found {formatFoundOn(listing.foundOn)}
@@ -410,7 +424,6 @@ function HouseDetail({
       <StatusChips pressed={(status) => status === listing.status} onToggle={onStatus} />
       <p className="hint">{statusHint(listing.status)}</p>
       {listing.notes ? <p className="notes">{listing.notes}</p> : null}
-      <HouseMedia listingId={listing.id} onCount={(count) => onMediaCount(listing.id, count)} />
       {href ? (
         <a href={href} target="_blank" rel="noreferrer">
           Open listing
@@ -593,7 +606,11 @@ function HouseForm({
         />
       </label>
       {draft.id ? (
-        <HouseMedia listingId={draft.id} onCount={(count) => onMediaCount(draft.id!, count)} />
+        <HouseMedia
+          listingId={draft.id}
+          coverUrl={draft.photoUrl}
+          onCount={(count) => onMediaCount(draft.id!, count)}
+        />
       ) : (
         <p className="hint">Save the house first, then you can add photos and videos.</p>
       )}

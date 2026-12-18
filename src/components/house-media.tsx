@@ -113,9 +113,11 @@ function chooseFiles(onChosen: (files: File[]) => void): { release: () => void }
 export function HouseMedia({
   listingId,
   onCount,
+  coverUrl,
 }: {
   listingId: string;
   onCount?: (count: MediaCount) => void;
+  coverUrl?: string;
 }) {
   const [media, setMedia] = useState<HouseMedia[]>([]);
   const [uploads, setUploads] = useState<UploadMode>("local");
@@ -245,37 +247,20 @@ export function HouseMedia({
     }
   }
 
+  const cover = coverUrl?.trim() ?? "";
+  const shots = [
+    ...(cover && !media.some((item) => item.url === cover)
+      ? [{ id: "listing-photo", kind: "photo" as const, url: cover, name: "Listing photo", removable: false }]
+      : []),
+    ...media.map((item) => ({ ...item, removable: true })),
+  ];
+
   return (
     <section className="media-block">
       <h3>Photos and videos</h3>
-      <p className="hint">
-        Everyone who opens this app can see what you add. Photos up to {formatByteLimit(PHOTO_BYTES)}. Videos up to {formatByteLimit(VIDEO_BYTES)}. Keep this page open while a long video uploads.
-      </p>
-      {uploads === "unavailable" ? (
-        <p className="banner">Photo and video uploads aren't connected on this deploy yet.</p>
-      ) : (
-        <button
-          type="button"
-          className="secondary file-button"
-          disabled={busy !== ""}
-          onClick={() => {
-            const picker = chooseFiles((chosen) => {
-              void onFiles(chosen).finally(() => picker.release());
-            });
-          }}
-        >
-          {busy || "Add photos or videos"}
-        </button>
-      )}
-      {busy || error ? (
-        <div ref={statusRef}>
-          {busy ? <p className="banner" role="status">{busy}</p> : null}
-          {error ? <p className="banner media-error" role="alert">{error}</p> : null}
-        </div>
-      ) : null}
-      {media.length > 0 ? (
-        <div className="media-grid">
-          {media.map((item) => (
+      {shots.length > 0 ? (
+        <div className="media-gallery">
+          {shots.map((item) => (
             <figure key={item.id} className={item.kind === "video" ? "media-card is-video" : "media-card"}>
               {item.kind === "video" ? (
                 <video src={item.url} controls playsInline preload="metadata" />
@@ -292,12 +277,48 @@ export function HouseMedia({
               )}
               <figcaption>
                 <span>{item.name}</span>
-                <button type="button" onClick={() => void onRemove(item)} disabled={busy !== ""}>
-                  Remove
-                </button>
+                {item.removable ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const saved = media.find((entry) => entry.id === item.id);
+                      if (saved) void onRemove(saved);
+                    }}
+                    disabled={busy !== ""}
+                  >
+                    Remove
+                  </button>
+                ) : null}
               </figcaption>
             </figure>
           ))}
+        </div>
+      ) : (
+        <p className="hint">No photos or videos on this house yet.</p>
+      )}
+      {uploads === "unavailable" ? (
+        <p className="banner">Photo and video uploads aren't connected on this deploy yet.</p>
+      ) : (
+        <button
+          type="button"
+          className="secondary file-button"
+          disabled={busy !== ""}
+          onClick={() => {
+            const picker = chooseFiles((chosen) => {
+              void onFiles(chosen).finally(() => picker.release());
+            });
+          }}
+        >
+          {busy || "Add photos or videos"}
+        </button>
+      )}
+      <p className="hint">
+        Everyone who opens this app can see these. Photos up to {formatByteLimit(PHOTO_BYTES)}. Videos up to {formatByteLimit(VIDEO_BYTES)}.
+      </p>
+      {busy || error ? (
+        <div ref={statusRef}>
+          {busy ? <p className="banner" role="status">{busy}</p> : null}
+          {error ? <p className="banner media-error" role="alert">{error}</p> : null}
         </div>
       ) : null}
     </section>

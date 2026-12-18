@@ -3,6 +3,7 @@ import { DatabaseConfigError, storageKind } from "@/lib/db";
 import { parseListingInput } from "@/lib/listing-input";
 import { createListing, listListings } from "@/lib/listings";
 import { summarizeMedia } from "@/lib/media";
+import { listVotes } from "@/lib/votes";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,8 +25,12 @@ function failure(error: unknown, fallback: string) {
 
 export async function GET() {
   try {
-    const [listings, mediaCounts] = await Promise.all([listListings(), summarizeMedia()]);
-    return json({ listings, mediaCounts, storage: storageKind() });
+    const [listings, mediaCounts, votes] = await Promise.all([
+      listListings(),
+      summarizeMedia(),
+      listVotes(),
+    ]);
+    return json({ listings, mediaCounts, votes, storage: storageKind() });
   } catch (error) {
     return failure(error, "Couldn't load houses.");
   }

@@ -2,7 +2,9 @@
 
 import { useEffect, useRef } from "react";
 import { HouseMedia } from "@/components/house-media";
+import { HouseVotes } from "@/components/house-votes";
 import { formatMediaCount, type MediaCount } from "@/lib/media-kinds";
+import { formatVoteLine, type Vote } from "@/lib/vote-kinds";
 import {
   STATUSES,
   formatFacts,
@@ -74,6 +76,8 @@ type SidebarProps = {
   onDelete: (id: string) => void;
   mediaCounts: Record<string, MediaCount>;
   onMediaCount: (listingId: string, count: MediaCount) => void;
+  votes: Record<string, Vote[]>;
+  onVotes: (listingId: string, votes: Vote[]) => void;
 };
 
 function houseCount(count: number): string {
@@ -144,6 +148,8 @@ export function Sidebar({
   onDelete,
   mediaCounts,
   onMediaCount,
+  votes,
+  onVotes,
 }: SidebarProps) {
   const searchRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -267,6 +273,8 @@ export function Sidebar({
             onStatus={onStatus}
             onDelete={() => onDelete(selected.id)}
             onMediaCount={onMediaCount}
+            votes={votes[selected.id] ?? []}
+            onVotes={(next) => onVotes(selected.id, next)}
           />
         ) : (
           <HouseList
@@ -283,6 +291,7 @@ export function Sidebar({
             }}
             onSelect={onSelect}
             mediaCounts={mediaCounts}
+            votes={votes}
           />
         )}
       </div>
@@ -301,6 +310,7 @@ function HouseList({
   onAdd,
   onSelect,
   mediaCounts,
+  votes,
 }: {
   listings: Listing[];
   visible: Listing[];
@@ -312,6 +322,7 @@ function HouseList({
   onAdd: () => void;
   onSelect: (id: string) => void;
   mediaCounts: Record<string, MediaCount>;
+  votes: Record<string, Vote[]>;
 }) {
   const heading =
     hidden.length === 0 ? houseCount(listings.length) : `${visible.length} of ${listings.length} shown`;
@@ -341,6 +352,7 @@ function HouseList({
         {visible.map((listing) => {
           const facts = formatFacts(listing);
           const schools = formatSchools(listing);
+          const tally = formatVoteLine(votes[listing.id] ?? []);
           return (
             <button
               key={listing.id}
@@ -351,6 +363,11 @@ function HouseList({
               onClick={() => onSelect(listing.id)}
             >
               <span className="bar" aria-hidden="true" />
+              {listing.photoUrl ? (
+                <span className="card-photo-wrap">
+                  <img src={listing.photoUrl} alt="" />
+                </span>
+              ) : null}
               <span className="card-body">
                 <span className="card-top">
                   <span className="address">{listing.address}</span>
@@ -360,6 +377,7 @@ function HouseList({
                 <span className="found">Found {formatFoundOn(listing.foundOn)}</span>
                 {facts ? <span className="meta">{facts}</span> : null}
                 {schools ? <span className="meta">{schools}</span> : null}
+                {tally ? <span className="meta">{tally}</span> : null}
                 {formatMediaCount(mediaCounts[listing.id]) ? (
                   <span className="meta">{formatMediaCount(mediaCounts[listing.id])}</span>
                 ) : null}
@@ -385,6 +403,8 @@ function HouseDetail({
   onStatus,
   onDelete,
   onMediaCount,
+  votes,
+  onVotes,
 }: {
   listing: Listing;
   banner: string;
@@ -394,6 +414,8 @@ function HouseDetail({
   onStatus: (status: Status) => void;
   onDelete: () => void;
   onMediaCount: (listingId: string, count: MediaCount) => void;
+  votes: Vote[];
+  onVotes: (votes: Vote[]) => void;
 }) {
   const href = safeHref(listing.listingUrl);
   const facts = [listing.beds != null ? `${listing.beds} bd` : "", listing.baths != null ? `${listing.baths} ba` : "", listing.sqft != null ? `${listing.sqft.toLocaleString("en-US")} sf` : ""]
@@ -411,8 +433,10 @@ function HouseDetail({
       <HouseMedia
         listingId={listing.id}
         coverUrl={listing.photoUrl}
+        dismissed={listing.status === "dismissed"}
         onCount={(count) => onMediaCount(listing.id, count)}
       />
+      <HouseVotes listingId={listing.id} votes={votes} onChange={onVotes} />
       {banner ? <p className="banner">{banner}</p> : null}
       <p className="found">
         Found {formatFoundOn(listing.foundOn)}
@@ -609,6 +633,7 @@ function HouseForm({
         <HouseMedia
           listingId={draft.id}
           coverUrl={draft.photoUrl}
+          dismissed={draft.status === "dismissed"}
           onCount={(count) => onMediaCount(draft.id!, count)}
         />
       ) : (

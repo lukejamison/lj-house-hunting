@@ -2,6 +2,8 @@
 
 A family map for houses you're looking at, from Santa Monica through Redondo Beach and Torrance. Drop a pin, paste a Zillow listing link, note the day you found it, and mark it not viewed, viewed, active, pending, or dismissed.
 
+On a house, each person adds their name and votes yes, maybe, or no. The name stays on that phone, and one name has one vote. The tally shows on the house, in the list, and on the pin. A dismissed house stays on the map with its photo blurred, so it doesn't read as a house you're still considering.
+
 A full `zillow.com/homedetails/…` link fills the address, drops the pin, and saves the link. Zillow blocks other sites from reading the listing page, so price, size, and the elementary, middle, and high school scores stay for you to type.
 
 The map is [Mapbox](https://www.mapbox.com/) streets, with a satellite view on the same control. It needs a public Mapbox token (`pk.…`) in `MAPBOX_TOKEN`. The browser has to see that token, so use a public token, not a secret `sk.` token. Restrict it by URL in the Mapbox dashboard if you want.

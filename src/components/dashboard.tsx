@@ -15,6 +15,7 @@ import type { MapPin } from "@/components/map-view";
 import { isZillowListingUrl } from "@/lib/zillow-link";
 import { Sidebar, type Draft } from "@/components/sidebar";
 import type { MediaCount } from "@/lib/media-kinds";
+import { formatVoteLine, type Vote } from "@/lib/vote-kinds";
 
 const MapView = dynamic(() => import("@/components/map-view"), {
   ssr: false,
@@ -165,6 +166,7 @@ async function send(url: string, method: string, body?: unknown): Promise<Listin
 export function Dashboard({ mapboxToken }: { mapboxToken: string }) {
   const [listings, setListings] = useState<Listing[]>([]);
   const [mediaCounts, setMediaCounts] = useState<Record<string, MediaCount>>({});
+  const [votes, setVotes] = useState<Record<string, Vote[]>>({});
   const [storage, setStorage] = useState<"d1" | "local" | null>(null);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error" | "unconfigured">("loading");
   const [loadError, setLoadError] = useState("");
@@ -196,10 +198,12 @@ export function Dashboard({ mapboxToken }: { mapboxToken: string }) {
         error?: unknown;
         listings?: Listing[];
         mediaCounts?: Record<string, MediaCount>;
+        votes?: Record<string, Vote[]>;
         storage?: string;
       };
       if (response.status === 503) {
         setListings([]);
+        setVotes({});
         setStorage(null);
         setLoadState("unconfigured");
         setLoadError(
@@ -214,6 +218,7 @@ export function Dashboard({ mapboxToken }: { mapboxToken: string }) {
       }
       setListings(data.listings ?? []);
       setMediaCounts(data.mediaCounts ?? {});
+      setVotes(data.votes ?? {});
       setStorage(data.storage === "d1" ? "d1" : "local");
       setLoadState("ready");
       setLoadError("");
@@ -416,9 +421,14 @@ export function Dashboard({ mapboxToken }: { mapboxToken: string }) {
         latitude: listing.latitude,
         longitude: listing.longitude,
         status: listing.status,
-        label: pinLabel(listing.address, listing.price, statusLabel(listing.status)),
+        label: pinLabel(
+          listing.address,
+          listing.price,
+          [statusLabel(listing.status), formatVoteLine(votes[listing.id] ?? [])].filter(Boolean).join(", "),
+        ),
         street: streetLine(listing.address),
         priceLabel: listing.price == null ? "" : formatPrice(listing.price),
+        voteLabel: formatVoteLine(votes[listing.id] ?? []),
         selected: listing.id === selectedId && !draft,
         draggable: listing.id === selectedId && !draft,
         imageUrl: listing.photoUrl || undefined,
@@ -439,7 +449,7 @@ export function Dashboard({ mapboxToken }: { mapboxToken: string }) {
       });
     }
     return items;
-  }, [listings, hidden, selectedId, draft]);
+  }, [listings, hidden, selectedId, draft, votes]);
 
   const hint = draft
     ? null
@@ -664,6 +674,11 @@ export function Dashboard({ mapboxToken }: { mapboxToken: string }) {
         throw new Error(typeof data.error === "string" ? data.error : "Couldn't remove that house.");
       }
       setListings((current) => current.filter((listing) => listing.id !== id));
+      setVotes((current) => {
+        const next = { ...current };
+        delete next[id];
+        return next;
+      });
       setDraft(null);
       setSelectedId(null);
       setBanner("");
@@ -726,6 +741,10 @@ export function Dashboard({ mapboxToken }: { mapboxToken: string }) {
         mediaCounts={mediaCounts}
         onMediaCount={(listingId, count) =>
           setMediaCounts((current) => ({ ...current, [listingId]: count }))
+        }
+        votes={votes}
+        onVotes={(listingId, next) =>
+          setVotes((current) => ({ ...current, [listingId]: next }))
         }
       />
       <div className={`map-shell${mapTall ? " is-tall" : ""}`}>

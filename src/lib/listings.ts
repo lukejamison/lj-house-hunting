@@ -184,6 +184,8 @@ export async function updateListing(
 export async function deleteListing(id: string): Promise<boolean> {
   if (!isListingId(id)) return false;
   const { removeAllMedia } = await import("@/lib/media");
+  const { removeVotes } = await import("@/lib/votes");
+  await removeVotes(id);
   await removeAllMedia(id);
   const rows = await sql<{ id: string }>("delete from listings where id = ? returning id", [id]);
   return rows.length > 0;

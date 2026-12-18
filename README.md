@@ -4,7 +4,7 @@ A family map for houses you're looking at, from Santa Monica through Redondo Bea
 
 On a house, each person adds their name and votes yes, maybe, or no. The name stays on that phone, and one name has one vote. The tally shows on the house, in the list, and on the pin. A dismissed house stays on the map with its photo blurred, so it doesn't read as a house you're still considering.
 
-A full `zillow.com/homedetails/…` link fills the address, drops the pin, and saves the link. Zillow blocks other sites from reading the listing page, so price, size, and the elementary, middle, and high school scores stay for you to type.
+A full `zillow.com/homedetails/…` link fills the address, drops the pin, and saves the link. It also fills the price, beds, baths, size, and description when the listing can be read. School scores stay for you to type. If those details don't come through, the pin still lands and you can type them.
 
 A house number in Los Angeles County is matched to the county parcel, not to a point along the street. The pin sits on that lot, and Mapbox draws the property line around it. Santa Monica, Redondo Beach, and Torrance are all in that county. Mapbox's own streets map does not include lot lines. If the county has no lot for that exact number, the pin stays on the address search and no line is drawn.
 

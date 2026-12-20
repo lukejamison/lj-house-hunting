@@ -23,6 +23,7 @@ export function HouseTrip({
 
   return (
     <section className="trip" aria-busy={drive.status === "loading"}>
+      <h3>Getting there</h3>
       <a
         className="secondary maps-link"
         href={maps.href}

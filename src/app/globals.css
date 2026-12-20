@@ -249,18 +249,38 @@ button { cursor: pointer; }
 .chip[data-status="pending"] { --status: var(--pending); }
 .chip[data-status="dismissed"] { --status: var(--dismissed); }
 
+.detail-card,
+.trip,
+.media-block,
 .votes {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: 8px;
   width: 100%;
+  background: #fffdf9;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 14px;
 }
 
+.detail-card h3,
+.trip h3,
+.media-block h3,
 .votes h3 {
-  margin: 4px 0 0;
-  font-size: 15px;
+  margin: 0;
+  font-size: 12px;
   font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.detail-card p,
+.trip p,
+.media-block p,
+.votes p {
+  margin: 0;
 }
 
 .vote-choices {
@@ -494,19 +514,6 @@ button:disabled { opacity: 0.55; cursor: wait; }
   line-height: 1.45;
 }
 
-.media-block {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 8px;
-  width: 100%;
-}
-
-.media-block h3 {
-  margin: 4px 0 0;
-  font-size: 15px;
-  font-weight: 700;
-}
 
 .file-button {
   display: inline-flex;
@@ -623,11 +630,23 @@ button:disabled { opacity: 0.55; cursor: wait; }
   font-weight: 650;
 }
 
-.trip {
+a.zillow-link {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   gap: 8px;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: white;
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 650;
 }
+
+a.zillow-link svg { flex: none; }
+
 
 a.maps-link {
   align-self: flex-start;
@@ -1022,11 +1041,13 @@ button.pin[data-status="draft"] { --pin: var(--lagoon); }
   .search-wrap input,
   .link-row .secondary,
   .primary,
-  a.maps-link {
+  a.maps-link,
+  a.zillow-link {
     min-height: 44px;
   }
 
-  a.maps-link { font-size: 16px; }
+  a.maps-link,
+  a.zillow-link { font-size: 16px; }
 
   .chip { min-height: 36px; }
 

@@ -124,7 +124,7 @@ export function HouseVotes({
           })}
         </ul>
       ) : (
-        <p className="hint">No votes yet. Yes, maybe, or no, and the family sees it here.</p>
+        <p className="hint">No votes yet.</p>
       )}
     </section>
   );

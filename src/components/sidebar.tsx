@@ -431,11 +431,25 @@ function HouseDetail({
       </button>
       <p className="panel-kicker">{listing.place || "South Bay"}</p>
       <h2>{listing.address}</h2>
+      {banner ? <p className="banner">{banner}</p> : null}
       <HouseTrip
         latitude={listing.latitude}
         longitude={listing.longitude}
         label={listing.place ? `${listing.address}, ${listing.place}` : listing.address}
       />
+      <section className="detail-card">
+        <h3>This house</h3>
+        <p className="found">
+          Found {formatFoundOn(listing.foundOn)}
+          {listing.foundBy ? ` · ${listing.foundBy}` : ""}
+        </p>
+        {listing.price != null ? <p className="price">{formatPrice(listing.price)}</p> : null}
+        {facts ? <p className="meta">{facts}</p> : null}
+        {schools ? <p className="meta">{schools}</p> : null}
+        <StatusChips pressed={(status) => status === listing.status} onToggle={onStatus} />
+        <p className="hint">{statusHint(listing.status)}</p>
+        {listing.notes ? <p className="notes">{listing.notes}</p> : null}
+      </section>
       <HouseMedia
         listingId={listing.id}
         coverUrl={listing.photoUrl}
@@ -443,20 +457,26 @@ function HouseDetail({
         onCount={(count) => onMediaCount(listing.id, count)}
       />
       <HouseVotes listingId={listing.id} votes={votes} onChange={onVotes} />
-      {banner ? <p className="banner">{banner}</p> : null}
-      <p className="found">
-        Found {formatFoundOn(listing.foundOn)}
-        {listing.foundBy ? ` · ${listing.foundBy}` : ""}
-      </p>
-      {listing.price != null ? <p className="price">{formatPrice(listing.price)}</p> : null}
-      {facts ? <p className="meta">{facts}</p> : null}
-      {schools ? <p className="meta">{schools}</p> : null}
-      <StatusChips pressed={(status) => status === listing.status} onToggle={onStatus} />
-      <p className="hint">{statusHint(listing.status)}</p>
-      {listing.notes ? <p className="notes">{listing.notes}</p> : null}
       {href ? (
-        <a href={href} target="_blank" rel="noreferrer">
-          Open listing
+        <a className="zillow-link" href={href} target="_blank" rel="noreferrer">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+            <path
+              d="M6.2 3.2H3.4A1.2 1.2 0 0 0 2.2 4.4v8.2A1.2 1.2 0 0 0 3.4 13.8h8.2a1.2 1.2 0 0 0 1.2-1.2V9.8"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+            />
+            <path
+              d="M9.2 2.2h4.6v4.6M13.6 2.4 7.4 8.6"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+          Open Zillow listing
         </a>
       ) : null}
       <p className="hint">Drag the pin if the spot is off.</p>

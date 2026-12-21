@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import type { HouseMedia, UploadMode } from "@/lib/media";
 import {
   formatByteLimit,
+  formatMediaAdded,
   PHOTO_BYTES,
   VIDEO_BYTES,
   type MediaCount,
@@ -236,7 +237,12 @@ export function HouseMedia({
                 </span>
               )}
               <figcaption>
-                <span>{item.name}</span>
+                <span className="media-caption">
+                  <span>{item.name}</span>
+                  {"createdAt" in item && item.createdAt ? (
+                    <span className="media-added">{formatMediaAdded(item.createdAt)}</span>
+                  ) : null}
+                </span>
                 {item.removable ? (
                   <button
                     type="button"

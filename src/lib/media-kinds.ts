@@ -66,6 +66,21 @@ export function mediaPathname(listingId: string, fileName: string): string {
   return `houses/${listingId}/${safeFileName(fileName)}`;
 }
 
+export function formatMediaAdded(stored: string): string {
+  const match = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2})?)/.exec(stored.trim());
+  const date = match ? new Date(`${match[1]}T${match[2]}Z`) : new Date(stored);
+  if (Number.isNaN(date.getTime())) return "";
+  const formatted = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Los_Angeles",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(date);
+  return `Added ${formatted} PT`;
+}
+
 export function formatMediaCount(count: MediaCount | undefined): string {
   if (!count) return "";
   const parts: string[] = [];

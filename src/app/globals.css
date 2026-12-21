@@ -728,9 +728,16 @@ button:disabled { opacity: 0.55; cursor: wait; }
 
 .media-card figcaption {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
+  min-width: 0;
+}
+
+.media-caption {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
   min-width: 0;
 }
 
@@ -742,6 +749,8 @@ button:disabled { opacity: 0.55; cursor: wait; }
   font-size: 12px;
   color: var(--ink-soft);
 }
+
+.media-added { font-variant-numeric: tabular-nums; }
 
 .media-card figcaption button {
   flex: none;

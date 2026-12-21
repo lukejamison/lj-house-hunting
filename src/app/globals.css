@@ -193,6 +193,21 @@ button { cursor: pointer; }
   line-height: 1.45;
 }
 
+.upload-banner {
+  margin: 0 22px 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: white;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.upload-banner p { margin: 0; font-size: 14px; line-height: 1.4; }
+
+.upload-banner .ghost { align-self: flex-start; }
+
 .sidebar-body {
   flex: 1;
   min-height: 0;
@@ -1028,6 +1043,8 @@ button.pin[data-status="draft"] { --pin: var(--lagoon); }
     overflow: visible;
     padding: 4px 16px calc(20px + env(safe-area-inset-bottom));
   }
+
+  .upload-banner { margin-inline: 16px; }
 
   .search-wrap input,
   .field input,

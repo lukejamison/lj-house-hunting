@@ -1,19 +1,22 @@
 "use client";
 
-import { upload } from "@vercel/blob/client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { HouseMedia, UploadMode } from "@/lib/media";
 import {
   formatByteLimit,
-  kindForType,
-  limitFor,
-  mediaPathname,
-  normalizeType,
   PHOTO_BYTES,
-  tooBigMessage,
   VIDEO_BYTES,
   type MediaCount,
 } from "@/lib/media-kinds";
+import {
+  enqueueUploads,
+  subscribeUploads,
+  uploadGeneration,
+  uploadGenerationServer,
+  uploadJobs,
+  uploadJobsServer,
+  uploadSummary,
+} from "@/lib/upload-queue";
 
 // iOS throws away the photo when the file input is clipped, or when `accept`
 // lists specific types it does not recognize. A fresh input on the page,
@@ -124,11 +127,15 @@ export function HouseMedia({
   const [media, setMedia] = useState<HouseMedia[]>([]);
   const [uploads, setUploads] = useState<UploadMode>("local");
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState("");
+  const [removing, setRemoving] = useState(false);
   const [unpreviewable, setUnpreviewable] = useState<string[]>([]);
   const onCountRef = useRef(onCount);
-  const statusRef = useRef<HTMLDivElement>(null);
+  const seenGeneration = useRef(0);
   onCountRef.current = onCount;
+  const jobs = useSyncExternalStore(subscribeUploads, uploadJobs, uploadJobsServer);
+  const generation = useSyncExternalStore(subscribeUploads, uploadGeneration, uploadGenerationServer);
+  const listingJobs = jobs.filter((job) => job.listingId === listingId);
+  const busy = removing ? "Removing…" : uploadSummary(listingJobs);
 
   const refresh = useCallback(async () => {
     const response = await fetch(`/api/listings/${listingId}/media`);
@@ -150,9 +157,12 @@ export function HouseMedia({
   }, [listingId]);
 
   useEffect(() => {
-    if (!error && !busy) return;
-    statusRef.current?.scrollIntoView({ block: "center" });
-  }, [error, busy]);
+    if (generation === seenGeneration.current) return;
+    seenGeneration.current = generation;
+    void refresh().catch((loadError: unknown) => {
+      setError(loadError instanceof Error ? loadError.message : "Couldn't load photos and videos.");
+    });
+  }, [generation, refresh]);
 
   useEffect(() => {
     let cancelled = false;
@@ -166,75 +176,19 @@ export function HouseMedia({
     };
   }, [refresh]);
 
-  async function onFiles(files: File[]) {
+  function onFiles(files: File[]) {
     if (files.length === 0) {
       setError("That photo didn't come through. Try choosing it again.");
       return;
     }
     setError("");
-    setBusy("Uploading…");
-    for (const file of files) {
-      const contentType = normalizeType(file.type, file.name);
-      const kind = kindForType(contentType);
-      if (!kind) {
-        setError("Use a jpeg, png, webp, gif, heic, mp4, mov, or webm.");
-        continue;
-      }
-      if (file.size <= 0) {
-        setError("That photo hasn't finished downloading. Open it in Photos, then try again.");
-        continue;
-      }
-      if (file.size > limitFor(kind)) {
-        setError(tooBigMessage(kind));
-        continue;
-      }
-      setBusy(`Uploading ${file.name}…`);
-      try {
-        if (uploads === "blob") {
-          const blob = await upload(mediaPathname(listingId, file.name), file, {
-            access: "public",
-            handleUploadUrl: "/api/media/upload",
-            clientPayload: JSON.stringify({ listingId, name: file.name }),
-            contentType,
-            multipart: file.size > 10 * 1024 * 1024,
-            onUploadProgress: ({ percentage }) => {
-              setBusy(`Uploading ${file.name}… ${Math.round(percentage)}%`);
-            },
-          });
-          const response = await fetch(`/api/listings/${listingId}/media`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ url: blob.url, name: file.name }),
-          });
-          const data = (await response.json().catch(() => ({}))) as { error?: unknown };
-          if (!response.ok) {
-            throw new Error(typeof data.error === "string" ? data.error : "Couldn't save that file.");
-          }
-        } else {
-          const body = new FormData();
-          body.set("file", file);
-          const response = await fetch(`/api/listings/${listingId}/media`, { method: "POST", body });
-          const data = (await response.json().catch(() => ({}))) as { error?: unknown };
-          if (!response.ok) {
-            throw new Error(typeof data.error === "string" ? data.error : "Couldn't save that file.");
-          }
-        }
-      } catch (uploadError) {
-        setError(uploadError instanceof Error ? uploadError.message : "Couldn't save that file.");
-      }
-    }
-    setBusy("");
-    try {
-      await refresh();
-    } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Couldn't load photos and videos.");
-    }
+    enqueueUploads(listingId, files, uploads);
   }
 
   async function onRemove(item: HouseMedia) {
     if (!window.confirm(`Remove ${item.name || "this file"} from the house?`)) return;
     setError("");
-    setBusy("Removing…");
+    setRemoving(true);
     try {
       const response = await fetch(`/api/listings/${listingId}/media/${item.id}`, { method: "DELETE" });
       const data = (await response.json().catch(() => ({}))) as { error?: unknown };
@@ -245,7 +199,7 @@ export function HouseMedia({
     } catch (removeError) {
       setError(removeError instanceof Error ? removeError.message : "Couldn't remove that file.");
     } finally {
-      setBusy("");
+      setRemoving(false);
     }
   }
 
@@ -290,7 +244,7 @@ export function HouseMedia({
                       const saved = media.find((entry) => entry.id === item.id);
                       if (saved) void onRemove(saved);
                     }}
-                    disabled={busy !== ""}
+                    disabled={removing}
                   >
                     Remove
                   </button>
@@ -308,25 +262,31 @@ export function HouseMedia({
         <button
           type="button"
           className="secondary file-button"
-          disabled={busy !== ""}
+          disabled={removing}
           onClick={() => {
             const picker = chooseFiles((chosen) => {
-              void onFiles(chosen).finally(() => picker.release());
+              onFiles(chosen);
+              picker.release();
             });
           }}
         >
-          {busy || "Add photos or videos"}
+          Add photos or videos
         </button>
       )}
       <p className="hint">
         Everyone who opens this app can see these. Photos up to {formatByteLimit(PHOTO_BYTES)}. Videos up to {formatByteLimit(VIDEO_BYTES)}.
       </p>
-      {busy || error ? (
-        <div ref={statusRef}>
-          {busy ? <p className="banner" role="status">{busy}</p> : null}
-          {error ? <p className="banner media-error" role="alert">{error}</p> : null}
-        </div>
-      ) : null}
+      {listingJobs.some((job) => job.status === "error")
+        ? listingJobs
+            .filter((job) => job.status === "error")
+            .map((job) => (
+              <p key={job.id} className="banner media-error" role="alert">
+                {job.name}: {job.error}
+              </p>
+            ))
+        : null}
+      {busy ? <p className="banner" role="status">{busy}</p> : null}
+      {error ? <p className="banner media-error" role="alert">{error}</p> : null}
     </section>
   );
 }

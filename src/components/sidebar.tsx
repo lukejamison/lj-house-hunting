@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { HouseMedia } from "@/components/house-media";
+import { UploadBanner } from "@/components/upload-banner";
 import { HouseTrip } from "@/components/house-trip";
 import { HouseVotes } from "@/components/house-votes";
 import { formatMediaCount, type MediaCount } from "@/lib/media-kinds";
@@ -232,6 +233,7 @@ export function Sidebar({
           </ul>
         ) : null}
       </div>
+      <UploadBanner onMediaCount={onMediaCount} />
       <div className="sidebar-body" ref={bodyRef}>
         {loadState === "loading" ? <p className="meta">Loading houses…</p> : null}
         {loadState === "error" ? (

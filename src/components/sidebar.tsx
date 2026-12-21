@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { HouseMedia } from "@/components/house-media";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { UploadBanner } from "@/components/upload-banner";
 import { HouseTrip } from "@/components/house-trip";
 import { HouseVotes } from "@/components/house-votes";
@@ -170,7 +171,10 @@ export function Sidebar({
     <aside className="sidebar">
       <header className="sidebar-head">
         <p className="eyebrow">South Bay</p>
-        <h1 className="wordmark">Shortlist</h1>
+        <div className="head-row">
+          <h1 className="wordmark">Shortlist</h1>
+          <ThemeToggle />
+        </div>
         <p className="lede">Houses we&apos;re finding, from Santa Monica through Redondo and Torrance.</p>
       </header>
       <div className="search-wrap">

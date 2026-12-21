@@ -5,7 +5,8 @@ import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 import type { Status } from "@/lib/houses";
 import type { ParcelGeometry } from "@/lib/parcel-geometry";
-import { SATELLITE_STYLE, SOUTH_BAY_BOUNDS, SOUTH_BAY_PADDING, STREET_STYLE } from "@/lib/map-style";
+import { DARK_STYLE, SATELLITE_STYLE, SOUTH_BAY_BOUNDS, SOUTH_BAY_PADDING, STREET_STYLE } from "@/lib/map-style";
+import { currentTheme, THEME_EVENT, type ResolvedTheme } from "@/lib/theme";
 
 export type ParcelOutline = {
   id: string;
@@ -53,10 +54,11 @@ export default function MapView({ accessToken, pins, outlines, flyTo, hint, onSe
   const callbacks = useRef({ onSelect, onDrop, onMove });
   const [ready, setReady] = useState(false);
   const [satellite, setSatellite] = useState(false);
+  const [theme, setTheme] = useState<ResolvedTheme>(() => currentTheme());
   const [styleEpoch, setStyleEpoch] = useState(0);
   const [rejected, setRejected] = useState(false);
   const lastFly = useRef<number | null>(null);
-  const skipFirstStyle = useRef(true);
+  const appliedStyle = useRef<string | null>(null);
 
   callbacks.current = { onSelect, onDrop, onMove };
 
@@ -66,9 +68,11 @@ export default function MapView({ accessToken, pins, outlines, flyTo, hint, onSe
     if (!container || token === "") return;
 
     mapboxgl.accessToken = token;
+    const initialStyle = currentTheme() === "dark" ? DARK_STYLE : STREET_STYLE;
+    appliedStyle.current = initialStyle;
     const map = new mapboxgl.Map({
       container,
-      style: STREET_STYLE,
+      style: initialStyle,
       bounds: SOUTH_BAY_BOUNDS,
       fitBoundsOptions: { padding: SOUTH_BAY_PADDING },
       maxZoom: 18,
@@ -103,19 +107,25 @@ export default function MapView({ accessToken, pins, outlines, flyTo, hint, onSe
       markersRef.current = [];
       map.remove();
       mapRef.current = null;
+      appliedStyle.current = null;
       setReady(false);
     };
   }, [accessToken]);
 
   useEffect(() => {
+    const sync = () => setTheme(currentTheme());
+    window.addEventListener(THEME_EVENT, sync);
+    return () => window.removeEventListener(THEME_EVENT, sync);
+  }, []);
+
+  useEffect(() => {
     const map = mapRef.current;
     if (!map || !ready) return;
-    if (skipFirstStyle.current) {
-      skipFirstStyle.current = false;
-      return;
-    }
-    map.setStyle(satellite ? SATELLITE_STYLE : STREET_STYLE);
-  }, [satellite, ready]);
+    const next = satellite ? SATELLITE_STYLE : theme === "dark" ? DARK_STYLE : STREET_STYLE;
+    if (appliedStyle.current === next) return;
+    appliedStyle.current = next;
+    map.setStyle(next);
+  }, [satellite, theme, ready]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -210,7 +220,7 @@ export default function MapView({ accessToken, pins, outlines, flyTo, hint, onSe
           type: "fill",
           source: "parcels",
           paint: {
-            "fill-color": ["case", ["==", ["get", "dismissed"], 1], "#8d5d66", "#0e6b66"],
+            "fill-color": ["case", ["==", ["get", "dismissed"], 1], theme === "dark" ? "#e0a8b0" : "#8d5d66", theme === "dark" ? "#3cb8ae" : "#0e6b66"],
             "fill-opacity": ["case", ["==", ["get", "selected"], 1], 0.22, 0.1],
           },
         });
@@ -219,7 +229,7 @@ export default function MapView({ accessToken, pins, outlines, flyTo, hint, onSe
           type: "line",
           source: "parcels",
           paint: {
-            "line-color": ["case", ["==", ["get", "dismissed"], 1], "#8d5d66", "#0a524e"],
+            "line-color": ["case", ["==", ["get", "dismissed"], 1], theme === "dark" ? "#e0a8b0" : "#8d5d66", theme === "dark" ? "#62d0c6" : "#0a524e"],
             "line-width": ["case", ["==", ["get", "selected"], 1], 3, 2],
           },
         });
@@ -230,7 +240,23 @@ export default function MapView({ accessToken, pins, outlines, flyTo, hint, onSe
     } catch {
       // A style change removes the source. The next style load draws it again.
     }
-  }, [outlines, ready, styleEpoch]);
+    if (map.getLayer("parcel-fill")) {
+      map.setPaintProperty("parcel-fill", "fill-color", [
+        "case",
+        ["==", ["get", "dismissed"], 1],
+        theme === "dark" ? "#e0a8b0" : "#8d5d66",
+        theme === "dark" ? "#3cb8ae" : "#0e6b66",
+      ]);
+    }
+    if (map.getLayer("parcel-line")) {
+      map.setPaintProperty("parcel-line", "line-color", [
+        "case",
+        ["==", ["get", "dismissed"], 1],
+        theme === "dark" ? "#e0a8b0" : "#8d5d66",
+        theme === "dark" ? "#62d0c6" : "#0a524e",
+      ]);
+    }
+  }, [outlines, ready, styleEpoch, theme]);
 
   useEffect(() => {
     const map = mapRef.current;
